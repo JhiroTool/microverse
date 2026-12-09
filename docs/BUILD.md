@@ -7,8 +7,8 @@
 | Name | Microverse |
 | Slug | `microverse` |
 | Android package | `com.microverse.app` |
-| Version | 1.0.0 |
-| Version code | 1 |
+| Version | 1.1.0 |
+| Version code | 2 |
 | Orientation | Portrait |
 | Scheme | `microverse` |
 
@@ -34,8 +34,8 @@ Download the APK from the build page, then verify it:
 sha256sum microverse.apk
 ```
 
-No APK was generated in this environment: EAS CLI was not installed and no
-Expo account was logged in.
+The 1.1.0 APK was built with Option B (local release build) because no Expo
+account was logged in.
 
 ## Option B: local release build
 
@@ -72,7 +72,21 @@ Configure signing through `android/gradle.properties` and a local
 `android/app/build.gradle` change, or use EAS credentials. Losing this key means
 future APKs cannot update an installed Microverse copy.
 
-This machine had no Java and no Android SDK, so the local build was not run.
+- JDK 21 (Android Studio JBR) and Android SDK platform 37 built the 1.1.0 APK.
+
+### Windows notes for the local build
+
+The first local build failed in Ninja with `Filename longer than 260
+characters`. Two local changes fixed it:
+
+1. A Ninja 1.12.1 binary replaces the Ninja from the SDK CMake package, and
+   `android/local.properties` sets `cmake.dir` to that copy.
+2. The app and reanimated CMake builds use a short staging path (`C:\rbuild`)
+   through `buildStagingDirectory`.
+
+The generated `android/` folder is not in Git, so these changes stay on this
+machine. The release keystore is at
+`%USERPROFILE%\.microverse\microverse-release.keystore`, alias `microverse`.
 
 ## Before building
 
@@ -97,7 +111,7 @@ unzip -l app-release.apk | tail -5            # size and contents
 Confirm:
 
 - package `com.microverse.app`;
-- version name `1.0.0`, version code `1`;
+- version name `1.1.0`, version code `2`;
 - signed with the expected key;
 - no camera, microphone, location or storage permissions;
 - installs and starts with no Metro server.

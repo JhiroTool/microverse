@@ -1,12 +1,21 @@
-# Microverse 1.0.0 — release candidate
+# Microverse 1.1.0
 
 **A little world. Endless possibilities.**
 
-This is the first complete Microverse build. It is intended for private,
-offline Android use. The APK was not generated in the development environment,
-so installation remains unverified.
+This build adds the first-steps guide and goal worlds. It is intended for
+private, offline Android use. The APK is attached to the GitHub release.
 
-## New after the 1.0.0 candidate
+## Install
+
+1. Export a `.microverse` backup from the old app first (Settings → Storage and
+   backups).
+2. Remove the old Microverse app.
+3. Install `microverse-v1.1.0.apk`.
+
+The 1.1.0 APK uses a new signing key, so it cannot install over 1.0.0. Removing
+the old app deletes its local worlds.
+
+## What is new in 1.1.0
 
 ### Learn the tools with a first-steps guide
 
@@ -98,11 +107,15 @@ motion stops decorative animation.
 
 ## Known limitations
 
-- The app is not yet verified on a physical Android device.
+- The guide, goal banner and goal summary were not checked on a physical
+  Android device in this environment.
+- A world with only rain care still loses its animal web by day 7–9.
 - Photography uses the current framing and omits lighting/rain overlays.
 - Plants do not sway; there are no interface sounds.
 - Small seeded worlds can go locally extinct under the current balance.
 - Android cloud backup is off. Export a backup before updates or uninstall.
 - Archive and snapshot compatibility is limited to the current rules version.
+- A world archive imports as Sandbox, even if the world had a goal.
+- The 1.1.0 APK has a new signing key. You cannot install it over 1.0.0.
 
 See [`KNOWN_LIMITATIONS.md`](KNOWN_LIMITATIONS.md) for the full register.

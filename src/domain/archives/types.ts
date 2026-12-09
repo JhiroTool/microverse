@@ -4,7 +4,7 @@ export const ARCHIVE_FORMAT = 'microverse-world';
 export const ARCHIVE_FORMAT_VERSION = 2;
 /** Version 1 archives remain readable; version 2 adds environmental metadata. */
 export const MIN_ARCHIVE_FORMAT_VERSION = 1;
-export const APPLICATION_VERSION = '1.0.0';
+export const APPLICATION_VERSION = '1.1.0';
 export const ARCHIVE_EXTENSION = '.microverse';
 export const MAX_ARCHIVE_CHARS = 48 * 1024 * 1024;
 export const MAX_ARCHIVE_WORLDS = 100;

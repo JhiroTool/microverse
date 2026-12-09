@@ -1,6 +1,6 @@
 # Feature and verification inventory
 
-Status reflects the repository at 1.0.0 after the Phase 12 audit.
+Status reflects the repository at 1.1.0 after the guide and goal worlds work.
 
 | Phase | Approved feature | Implementation | Verification | Remaining limitation |
 | --- | --- | --- | --- | --- |
@@ -36,7 +36,7 @@ Status reflects the repository at 1.0.0 after the Phase 12 audit.
    instead of temperate limits.
 3. Library export refuses to build an archive larger than the import limit.
 4. Ambience players pause after a silent fade instead of looping at zero volume.
-5. Release identity: version 1.0.0, version code 1, `allowBackup: false`,
+5. Release identity: version 1.1.0, version code 2, `allowBackup: false`,
    EAS APK profiles, signing/key guidance.
 6. New regression tests: biome vegetation codec, biome archive ranges, release
    configuration, 30-day performance workload.

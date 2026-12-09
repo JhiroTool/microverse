@@ -27,7 +27,7 @@ Working list for the "more playable" work. Tick items as they land.
 
 - [ ] Device check the goal picker, banner and summary layout.
 - [ ] Confirm the four targets are fair with real play (not yet tuned).
-- [ ] Decide whether archives should keep a goal (they currently import as Sandbox).
+- [x] Decide whether archives should keep a goal: no. A world archive imports as Sandbox and the release notes say so.
 
 ## Balance pass
 
@@ -52,12 +52,18 @@ deadline with targets that the measurements support (2 predators + 8 prey,
 
 ## Verification before we call it done
 
-- [ ] `npm run typecheck`
-- [ ] `npm run lint`
-- [ ] `npm test` (full suite)
-- [ ] `npx expo export --platform android`
+- [x] `npm run typecheck`
+- [x] `npm run lint`
+- [x] `npm test` (full suite)
+- [x] `npx expo export --platform android`
 - [ ] Device check: guide card, goal card, haptics, small screen layout.
-- [ ] Update `docs/FEATURE_STATUS.md`, `docs/KNOWN_LIMITATIONS.md` and `docs/RELEASE_NOTES.md`.
+- [x] Update `docs/FEATURE_STATUS.md`, `docs/KNOWN_LIMITATIONS.md` and `docs/RELEASE_NOTES.md`.
+
+## Release (1.1.0)
+
+- [x] Bump the version to 1.1.0 and the Android version code to 2.
+- [x] Build the release APK with a local Gradle build.
+- [x] Publish the APK on the GitHub release.
 
 ## Later (not now)
 

@@ -1,6 +1,6 @@
 # Known limitations
 
-This register covers Microverse 1.0.0. Items marked **unverified** were not
+This register covers Microverse 1.1.0. Items marked **unverified** were not
 tested on a physical Android device in this environment.
 
 ## Scope
@@ -99,3 +99,10 @@ tested on a physical Android device in this environment.
 - Interface sounds and spatial audio.
 - Level-of-detail rendering for very large future world sizes.
 - Cross-device sync or public sharing (out of scope for V1).
+
+## Release signing
+
+The 1.1.0 APK has a new signing key, because the 1.0.0 key was not available.
+The key is at `%USERPROFILE%\.microverse\microverse-release.keystore`, alias
+`microverse`, outside the repository. Keep it for all future updates. The new
+APK cannot install over 1.0.0; remove the old app first.

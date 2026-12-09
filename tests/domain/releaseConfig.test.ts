@@ -9,7 +9,7 @@ const android = app.android;
 
 describe('release configuration', () => {
   it('keeps the product version in one place', () => {
-    expect(packageConfig.version).toBe('1.0.0');
+    expect(packageConfig.version).toBe('1.1.0');
     expect(app.version).toBe(packageConfig.version);
     expect(APPLICATION_VERSION).toBe(packageConfig.version);
   });
@@ -18,7 +18,7 @@ describe('release configuration', () => {
     expect(app.name).toBe('Microverse');
     expect(app.slug).toBe('microverse');
     expect(android.package).toBe('com.microverse.app');
-    expect(android.versionCode).toBe(1);
+    expect(android.versionCode).toBe(2);
   });
 
   it('does not enable Android cloud backup for local-only worlds', () => {

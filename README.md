@@ -7,7 +7,7 @@ shape terrain, plant vegetation, introduce animals, and watch a deterministic
 simulation respond to weather, seasons and your edits. Everything stays on the
 device.
 
-Version: **1.0.0**
+Version: **1.1.0**
 
 ## What is in the app
 
@@ -72,8 +72,8 @@ npx eas-cli build --platform android --profile preview
 ```
 
 See [`docs/BUILD.md`](docs/BUILD.md) for local-build requirements, signing and
-artifact checks. This machine had no Java, Android SDK or EAS login, so no APK
-was produced here.
+artifact checks. The 1.1.0 APK was built on this machine with the local release
+build (Option B).
 
 ## Data, backup and privacy
 
