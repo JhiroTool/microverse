@@ -15,7 +15,7 @@ Status reflects the repository at 1.0.0 after the Phase 12 audit.
 | 09 | Five biomes, weather, seasons, snow, ice, events | Complete | Phase 09 tests and all-biome workloads | Non-temperate save bug fixed in 12 |
 | 10 | Experiment baselines, scenarios, interventions, results | Complete | Executor, repository, reproducibility tests | Device run unverified |
 | 11 | Refined rendering, audio, animation, profiles, photography, immersive | Implemented with limitations | Settings/presentation tests, asset bundling | No audio or capture run on device; no UI review |
-| 12 | Performance, QA, security, release configuration | Implemented with limitations | 285 tests, typecheck, lint, doctor 20/20, export, audit | APK and device installation blocked by environment |
+| 12 | Performance, QA, security, release configuration | Implemented with limitations | 299 tests, typecheck, lint, doctor 20/20, export, audit | APK and device installation blocked by environment |
 
 ## Status definitions
 
@@ -40,6 +40,34 @@ Status reflects the repository at 1.0.0 after the Phase 12 audit.
    EAS APK profiles, signing/key guidance.
 6. New regression tests: biome vegetation codec, biome archive ranges, release
    configuration, 30-day performance workload.
+
+## Post-1.0 additions
+
+| Feature | Implementation | Verification | Remaining limitation |
+| --- | --- | --- | --- |
+| First-steps guide in the studio | Complete | Unit tests for the step rules and visibility; typecheck and lint | Card layout, auto-hide timing and haptics not viewed on a device |
+| Goal worlds (challenge mode) | Complete | Goal scoring tests, migration test, full suite, balance workload | Targets tuned from a scripted caretaker, not real play; goal screens not viewed on a device |
+
+### First-steps guide
+
+- Four steps: paint the ground, plant a seed, add an animal, run one full day.
+- Progress comes from the world state and one saved "painted" flag; nothing in
+  the ecology changes.
+- The finished card stays for 2.6 seconds, then hides. A world that was already
+  finished or hidden never shows the card again.
+- State is stored per world in `app_settings`.
+
+### Goal worlds
+
+- Four goals: Green Again (20 plants, day 20), Balance (2 predators and 8 prey,
+  day 3), Rich Ground (3 plant species, day 3), Deep Roots (12 healthy plants,
+  day 15).
+- A goal is scored at its deadline from living counts, plant species and plant
+  health. It never changes simulation rules.
+- Results are saved in five `worlds` columns (migration 010); old worlds load as
+  Sandbox. A duplicate or an imported archive starts as Sandbox.
+- The studio banner shows progress and days left. A dialog shows 0–3 stars.
+- The library row shows the goal name and the result.
 
 ## Unverified before release
 

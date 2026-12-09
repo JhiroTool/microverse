@@ -1,4 +1,5 @@
 import { isBiomeId } from '@/domain/biomes';
+import { defaultGoalState, isGoalId, type GoalStatus } from '@/domain/challenges/types';
 import { SEED_MAX, SEED_MIN } from '@/domain/world/constants';
 import type { World, WorldLifecycleStatus } from '@/domain/world/types';
 import type { InitialBiodiversity } from '@/domain/organisms/types';
@@ -45,6 +46,11 @@ export interface WorldRow extends SimulationRow {
   offline_remainder: number | null;
   offline_last_summary: string | null;
   manually_paused: number | null;
+  goal_id: string | null;
+  goal_status: string | null;
+  goal_started_tick: number | null;
+  goal_stars: number | null;
+  goal_completed_tick: number | null;
 }
 
 const LIFECYCLE_STATUSES: readonly WorldLifecycleStatus[] = [
@@ -72,6 +78,12 @@ function isLifecycleStatus(value: unknown): value is WorldLifecycleStatus {
 
 function mapInitialBiodiversity(value: unknown): InitialBiodiversity {
   return value === 'low' || value === 'balanced' ? value : 'none';
+}
+
+const GOAL_STATUSES: readonly GoalStatus[] = ['active', 'won', 'lost'];
+
+function isGoalStatus(value: unknown): value is GoalStatus {
+  return typeof value === 'string' && GOAL_STATUSES.includes(value as GoalStatus);
 }
 
 /**
@@ -171,6 +183,22 @@ export function mapWorldRow(row: WorldRow): World | null {
       lastSummary: typeof row.offline_last_summary === 'string' ? row.offline_last_summary : null,
       manuallyPaused: row.manually_paused === 1,
     },
+    goal:
+      isGoalId(row.goal_id) && isGoalStatus(row.goal_status)
+        ? {
+            goalId: row.goal_id,
+            status: row.goal_status,
+            startedTick: isNonNegativeInteger(row.goal_started_tick)
+              ? row.goal_started_tick
+              : 0,
+            stars: isFiniteInteger(row.goal_stars) && row.goal_stars >= 0 && row.goal_stars <= 3
+              ? row.goal_stars
+              : 0,
+            completedTick: isFiniteInteger(row.goal_completed_tick)
+              ? row.goal_completed_tick
+              : null,
+          }
+        : defaultGoalState(),
   };
 }
 
@@ -205,6 +233,11 @@ export function toWorldRow(world: World): WorldRow & SimulationColumns {
     offline_remainder: world.progression.remainder,
     offline_last_summary: world.progression.lastSummary,
     manually_paused: world.progression.manuallyPaused ? 1 : 0,
+    goal_id: world.goal.goalId,
+    goal_status: world.goal.status,
+    goal_started_tick: world.goal.startedTick,
+    goal_stars: world.goal.stars,
+    goal_completed_tick: world.goal.completedTick,
     ...toSimulationColumns(world.simulation),
   };
 }

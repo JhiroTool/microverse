@@ -10,6 +10,7 @@ import { useToast } from '@/components/feedback/Toast';
 import { Screen } from '@/components/layout/Screen';
 import { IconButton } from '@/components/primitives/IconButton';
 import { AppText } from '@/components/primitives/Text';
+import { SIMULATION_START_TICK } from '@/domain/simulation/constants';
 import { TEMPERATE_FOREST_SIMULATION } from '@/domain/simulation/rules';
 import { getBiome, isBiomeId } from '@/domain/biomes';
 import { positionalSeason } from '@/domain/environment/seasons';
@@ -19,6 +20,11 @@ import type { OrganismSpeciesId } from '@/domain/organisms/types';
 import { WORLD_NAME_MAX_LENGTH } from '@/domain/world/constants';
 import { formatDaylightPhase, formatSimulatedTime, simulatedTimeOf } from '@/engine/simulation/clock';
 import { TERRAIN_TOOLS, type TerrainToolId } from '@/engine/terrain/commands';
+import { GoalBanner } from '@/features/world-studio/goal/GoalBanner';
+import { GoalSummaryDialog } from '@/features/world-studio/goal/GoalSummaryDialog';
+import { useWorldGoal } from '@/features/world-studio/goal/useWorldGoal';
+import { GuideCard } from '@/features/world-studio/guide/GuideCard';
+import { useWorldGuide } from '@/features/world-studio/guide/useWorldGuide';
 import { InspectionPanel } from '@/features/world-studio/inspection/InspectionPanel';
 import {
   OfflineEvolutionOverlay,
@@ -138,6 +144,20 @@ function StudioWorkspace({
   const world = studio.world;
   const simulation = studio.simulation;
   const inspectedOrganismId = studio.inspection?.organisms[0]?.id ?? null;
+  const goal = useWorldGoal({
+    world,
+    ready: studio.status === 'ready',
+    tick: simulation?.tick ?? null,
+    vegetation: studio.vegetation,
+    organisms: studio.organisms,
+  });
+  const guide = useWorldGuide({
+    worldId: world?.id ?? null,
+    ready: studio.status === 'ready',
+    livingPlants: studio.vegetation?.stats.living ?? 0,
+    livingAnimals: studio.organisms?.stats.living ?? 0,
+    elapsedTicks: simulation ? Math.max(0, simulation.tick - SIMULATION_START_TICK) : 0,
+  });
   const simulatedTime = simulation
     ? simulatedTimeOf(simulation.tick, TEMPERATE_FOREST_SIMULATION)
     : null;
@@ -416,6 +436,9 @@ function StudioWorkspace({
           onOpenEnvironment={() => setEnvironmentOpen((open) => !open)}
         />
       ) : null}
+      {!chromeHidden && studio.status === 'ready' && goal.view ? (
+        <GoalBanner view={goal.view} />
+      ) : null}
       {studio.simulationError ? (
         <View style={styles.simulationError}>
           <InlineError message={studio.simulationError} />
@@ -461,6 +484,9 @@ function StudioWorkspace({
                   } else if (plantMode === 'remove') {
                     studio.removeVegetation(tile);
                   } else {
+                    if (tool !== 'navigate') {
+                      guide.markPainted();
+                    }
                     studio.paint(tile);
                   }
                 }}
@@ -497,6 +523,17 @@ function StudioWorkspace({
                   style={styles.floatingButton}
                 />
               </View>
+              ) : null}
+
+              {!chromeHidden && guide.visible ? (
+                <GuideCard
+                  steps={guide.steps}
+                  completed={guide.completed}
+                  total={guide.total}
+                  allDone={guide.allDone}
+                  nextHint={guide.nextHint}
+                  onDismiss={guide.dismiss}
+                />
               ) : null}
 
               {!chromeHidden ? (
@@ -686,6 +723,8 @@ function StudioWorkspace({
           }}
         />
       ) : null}
+
+      <GoalSummaryDialog summary={goal.summary} onClose={goal.dismissSummary} />
 
       <ActionSheet
         visible={menuOpen}

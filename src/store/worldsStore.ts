@@ -12,6 +12,11 @@ import {
   renameWorld,
   touchWorldOpened,
 } from '@/database/repositories/worldsRepository';
+import {
+  defaultGoalState,
+  startGoalState,
+  type GoalId,
+} from '@/domain/challenges/types';
 import { cloneSimulation } from '@/domain/simulation/types';
 import { defaultProgressionState } from '@/domain/progression/types';
 import { WORLD_NAME_MAX_LENGTH } from '@/domain/world/constants';
@@ -36,7 +41,7 @@ interface WorldsState {
   status: WorldsStatus;
   error: string | null;
   load: (options?: { force?: boolean }) => Promise<void>;
-  create: (config: WorldConfig) => Promise<World>;
+  create: (config: WorldConfig, goalId?: GoalId | null) => Promise<World>;
   generate: (id: string) => Promise<World>;
   applyWorld: (world: World) => void;
   rename: (id: string, name: string) => Promise<World>;
@@ -89,7 +94,7 @@ export const useWorldsStore = create<WorldsState>((set, get) => ({
     }
   },
 
-  create: async (config) => {
+  create: async (config, goalId) => {
     const validation = validateWorldConfig(config);
     if (!validation.ok) {
       throw new Error(validation.issues[0]?.message ?? 'This world configuration is not valid.');
@@ -114,6 +119,7 @@ export const useWorldsStore = create<WorldsState>((set, get) => ({
         maxHours: settings.offlineDefaultMaxHours,
         allowWhilePaused: settings.offlineAllowPaused,
       },
+      goal: goalId ? startGoalState(goalId) : defaultGoalState(),
     };
 
     await insertWorld(world);
@@ -187,6 +193,8 @@ export const useWorldsStore = create<WorldsState>((set, get) => ({
       simulation: source.simulation ? cloneSimulation(source.simulation) : null,
       simulationLoadState: source.simulationLoadState,
       progression: { ...source.progression, accountedThrough: now },
+      // A copy of a challenge world starts as a free sandbox.
+      goal: defaultGoalState(),
     };
 
     await insertWorld(copy);

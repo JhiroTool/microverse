@@ -4,6 +4,7 @@ import { IconButton } from '@/components/primitives/IconButton';
 import { AppText } from '@/components/primitives/Text';
 import { WorldPreview } from '@/components/world/WorldPreview';
 import { getBiome } from '@/domain/biomes';
+import { getGoal } from '@/domain/challenges/goals';
 import type { World } from '@/domain/world/types';
 import { colors, spacing } from '@/theme';
 import { formatDimensions, formatRelativeTime } from '@/utils/format';
@@ -32,6 +33,12 @@ export function WorldRow({ world, onOpen, onShowActions }: WorldRowProps) {
   const pending = world.lifecycleStatus === 'ready' ? evaluatePendingProgression(world) : null;
   const recovery =
     world.simulationLoadState === 'corrupt' || world.simulationLoadState === 'unsupported';
+  const goal = getGoal(world.goal.goalId);
+  const goalLine = goal
+    ? world.goal.status === 'active'
+      ? `${goal.name} · active challenge`
+      : `${goal.name} · ${world.goal.status === 'won' ? 'won' : 'lost'} · ${world.goal.stars}/3 stars`
+    : null;
   const evolution = recovery
     ? 'Recovery required'
     : world.lifecycleStatus !== 'ready'
@@ -65,6 +72,15 @@ export function WorldRow({ world, onOpen, onShowActions }: WorldRowProps) {
         <AppText variant="secondary" numberOfLines={1} style={styles.status}>
           {statusLabel} · {activity}
         </AppText>
+        {goalLine ? (
+          <AppText
+            variant="caption"
+            tone={world.goal.status === 'active' ? colors.sun : colors.accent}
+            numberOfLines={1}
+          >
+            {goalLine}
+          </AppText>
+        ) : null}
         {evolution ? (
           <AppText
             variant="caption"

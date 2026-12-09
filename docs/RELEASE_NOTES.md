@@ -6,6 +6,37 @@ This is the first complete Microverse build. It is intended for private,
 offline Android use. The APK was not generated in the development environment,
 so installation remains unverified.
 
+## New after the 1.0.0 candidate
+
+### Learn the tools with a first-steps guide
+
+The studio shows a small card with four steps: paint the ground, plant a seed,
+add an animal, run one full day. Each step ticks off as you do it. When all four
+are done the card stays for a moment, then hides. A world that was already
+finished or hidden never shows the card again.
+
+### Play a world with a goal
+
+Choose a goal when you create a world, or keep a free Sandbox. A goal has a
+deadline:
+
+- **Green Again** — 20 living plants on day 20.
+- **Balance** — 2 predators and 8 prey alive on day 3.
+- **Rich Ground** — 3 plant species on day 3.
+- **Deep Roots** — 12 healthy plants on day 15.
+
+A banner shows progress and days left. At the deadline a dialog shows 0–3
+stars, and the world library shows the result. The world keeps running after
+the goal ends. Goals never change the simulation rules, and existing worlds
+stay Sandbox.
+
+### Balance findings
+
+A new workload, `tests/performance/goalBalance.perf.test.ts`, shows that a
+world loses all life by day 5–10 without water care. With care, plants grow but
+one species takes over and all animals die by day 7–9. The goal targets were
+set from these measurements. The food-web collapse is the next balance fix.
+
 ## Create miniature worlds
 
 Choose one of five biomes and a 24 × 24, 48 × 48 or 64 × 64 world. Terrain is

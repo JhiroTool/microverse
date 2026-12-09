@@ -1,4 +1,5 @@
 import type { BiomeId } from '@/domain/biomes';
+import type { WorldGoalState } from '@/domain/challenges/types';
 import type { WorldSimulation } from '@/domain/simulation/types';
 import type { InitialBiodiversity } from '@/domain/organisms/types';
 import type { WorldProgressionState } from '@/domain/progression/types';
@@ -17,9 +18,11 @@ export type WorldLifecycleStatus = 'configured' | 'generating' | 'ready' | 'gene
  * Persisted schema version of a world record.
  * Version 2 added generation state; version 3 added environmental simulation;
  * version 4 added living vegetation; version 5 added autonomous organisms;
- * version 6 added snapshots; version 7 added offline progression checkpoints.
+ * version 6 added snapshots; version 7 added offline progression checkpoints;
+ * version 8 added optional world goals. Goal columns are defaulted, so version
+ * 6 and 7 rows load unchanged.
  */
-export const WORLD_SCHEMA_VERSION = 7;
+export const WORLD_SCHEMA_VERSION = 8;
 
 export interface WorldConfig {
   name: string;
@@ -78,6 +81,8 @@ export interface World extends WorldConfig, WorldGenerationState, WorldSimulatio
   updatedAt: number;
   lastOpenedAt: number | null;
   progression: WorldProgressionState;
+  /** Sandbox worlds carry the default state with `goalId: null`. */
+  goal: WorldGoalState;
 }
 
 /** The editable subset presented by the World Creator. */

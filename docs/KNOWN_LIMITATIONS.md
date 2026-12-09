@@ -48,6 +48,23 @@ tested on a physical Android device in this environment.
 - The storage screen reports database page size and estimated analytics bytes.
   It does not report exact filesystem usage for every cache file.
 
+## Goals and guidance
+
+- A goal is scored only at its deadline, from living plants, plant species,
+  healthy plants and living predators and prey. It does not measure soil,
+  nutrients, water or biodiversity beyond the plant species count.
+- Goal targets come from a scripted measurement (`tests/performance/goalBalance.perf.test.ts`),
+  not from real play. They may still be too hard or too easy for a person.
+- Balance and Rich Ground use a 3-day deadline because predators and extra
+  plant species do not last longer under the current rules.
+- An archive does not carry a goal. An imported world is always a Sandbox, and
+  a duplicate of a challenge world is also a Sandbox.
+- Restoring a snapshot keeps the current goal and its result; it does not
+  rewind the goal clock.
+- Guide state is stored in app settings, so clearing app data removes it.
+- The guide, goal banner and result dialog were tested in code only. Their
+  layout, the 2.6 second auto-hide and the haptics were not seen on a device.
+
 ## QA status
 
 - Type checks, lint, the full automated test suite, Android bundle export and
@@ -65,10 +82,15 @@ tested on a physical Android device in this environment.
 
 ## Ecology observations
 
-- A small seeded 64 × 64 temperate world can lose all plants and animals within
-  about 8–30 simulated days in the performance workload. This is a legitimate
-  simulation outcome under the current balance, not a state-validation failure.
-  Larger or better-resourced starting populations last longer.
+- Without water care, every measured temperate world loses all plants and
+  animals by simulated day 5–10, and plant health collapses on day 1–2. This is
+  a legitimate simulation outcome under the current balance, not a
+  state-validation failure. The player can keep a world alive with the rain
+  controls.
+- With rain care, plants recover and grow (230 plants on day 20 at 24 × 24,
+  958 at 64 × 64), but plant species fall to one by day 4–5 and all animals die
+  by day 7–9. One species takes over and the food web collapses. This is the
+  largest open balance issue.
 
 ## Deferred enhancements
 

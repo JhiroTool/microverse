@@ -30,7 +30,9 @@ import {
 import { validateVegetation } from '@/domain/vegetation/validation';
 import { validateOrganisms } from '@/domain/organisms/validation';
 import { validateWorldConfig } from '@/domain/world/validation';
-import { WORLD_SCHEMA_VERSION, type World, type WorldConfig } from '@/domain/world/types';
+import { defaultGoalState } from '@/domain/challenges/types';
+import {
+  WORLD_SCHEMA_VERSION, type World, type WorldConfig } from '@/domain/world/types';
 import { defaultProgressionState } from '@/domain/progression/types';
 import { getSimulationRules } from '@/domain/simulation/rules';
 import { loadWorldOrganisms } from '@/database/repositories/organismRepository';
@@ -645,6 +647,8 @@ async function importValidatedWorld(validated: ValidatedWorld): Promise<World> {
     simulation: cloneSimulation(validated.simulation),
     simulationLoadState: 'ok',
     progression: defaultProgressionState(now),
+    // Archives carry ecology, not goals. An imported world is a sandbox.
+    goal: defaultGoalState(),
   };
 
   await insertWorld(world);

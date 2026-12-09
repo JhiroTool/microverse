@@ -1,3 +1,4 @@
+import type { WorldGoalState } from '@/domain/challenges/types';
 import { validateWorldConfig, validateWorldName } from '@/domain/world/validation';
 import type { World } from '@/domain/world/types';
 
@@ -14,7 +15,8 @@ const SELECT_COLUMNS = `
   simulation_status, simulation_temperature, simulation_humidity, simulation_rainfall,
   simulation_weather, simulation_state, simulation_revision, simulation_saved_at,
   offline_enabled, offline_rate, offline_max_hours, offline_allow_manually_paused,
-  progression_accounted_through, offline_remainder, offline_last_summary, manually_paused
+  progression_accounted_through, offline_remainder, offline_last_summary, manually_paused,
+  goal_id, goal_status, goal_started_tick, goal_stars, goal_completed_tick
 `;
 
 export async function listWorlds(): Promise<World[]> {
@@ -88,8 +90,9 @@ export async function insertWorld(world: World): Promise<void> {
         simulation_status, simulation_temperature, simulation_humidity, simulation_rainfall,
         simulation_weather, simulation_state, simulation_revision, simulation_saved_at,
         offline_enabled, offline_rate, offline_max_hours, offline_allow_manually_paused,
-        progression_accounted_through, offline_remainder, offline_last_summary, manually_paused
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+        progression_accounted_through, offline_remainder, offline_last_summary, manually_paused,
+        goal_id, goal_status, goal_started_tick, goal_stars, goal_completed_tick
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
       [
         row.id,
         row.name,
@@ -132,6 +135,11 @@ export async function insertWorld(world: World): Promise<void> {
         row.offline_remainder,
         row.offline_last_summary,
         row.manually_paused,
+        row.goal_id,
+        row.goal_status,
+        row.goal_started_tick,
+        row.goal_stars,
+        row.goal_completed_tick,
       ],
     );
   } catch (error) {
@@ -153,6 +161,34 @@ export async function renameWorld(id: string, name: string, updatedAt: number): 
     const result = await database.runAsync(
       'UPDATE worlds SET name = ?, updated_at = ? WHERE id = ?;',
       [validation.value, updatedAt, id],
+    );
+    return result.changes;
+  } catch (error) {
+    throw toDatabaseError(error, DatabaseErrorMessages.writeWorld);
+  }
+}
+
+export async function updateWorldGoal(
+  id: string,
+  goal: WorldGoalState,
+  updatedAt: number,
+): Promise<number> {
+  try {
+    const database = await getDatabase();
+    const result = await database.runAsync(
+      `UPDATE worlds SET
+         goal_id = ?, goal_status = ?, goal_started_tick = ?, goal_stars = ?, goal_completed_tick = ?,
+         updated_at = ?
+       WHERE id = ?;`,
+      [
+        goal.goalId,
+        goal.status,
+        goal.startedTick,
+        goal.stars,
+        goal.completedTick,
+        updatedAt,
+        id,
+      ],
     );
     return result.changes;
   } catch (error) {

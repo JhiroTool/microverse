@@ -16,6 +16,8 @@ import { AppText } from '@/components/primitives/Text';
 import { TextField } from '@/components/primitives/TextField';
 import { BiomeSwatch } from '@/components/world/BiomeSwatch';
 import { BIOME_LIST } from '@/domain/biomes';
+import { GOALS } from '@/domain/challenges/goals';
+import type { GoalId } from '@/domain/challenges/types';
 import {
   INITIAL_HUMIDITY,
   INITIAL_TEMPERATURE,
@@ -45,6 +47,7 @@ export function WorldCreatorScreen() {
   const createWorld = useWorldsStore((state) => state.create);
   const generateWorld = useWorldsStore((state) => state.generate);
 
+  const [goalId, setGoalId] = useState<GoalId | null>(null);
   const [initialSeed] = useState(() => suggestSeed());
   const [draft, setDraft] = useState<WorldDraft>(() => createInitialDraft(initialSeed));
   const [seedText, setSeedText] = useState(() => String(initialSeed));
@@ -125,7 +128,7 @@ export function WorldCreatorScreen() {
 
     setCreating(true);
     try {
-      const world = await createWorld(validation.value);
+      const world = await createWorld(validation.value, goalId);
       try {
         await generateWorld(world.id);
         haptics.success();
@@ -284,6 +287,53 @@ export function WorldCreatorScreen() {
             caption: `${WORLD_SIZES[sizeId].width} × ${WORLD_SIZES[sizeId].height}`,
           }))}
         />
+      </View>
+
+      <View style={styles.section}>
+        <SectionHeading
+          eyebrow="Challenge"
+          title="A reason to build"
+          description="Pick a goal with a deadline, or keep a free sandbox. A goal never changes the simulation rules."
+        />
+        <View>
+          {[
+            { id: null, name: 'Sandbox', description: 'No goal and no deadline. Build and watch.' },
+            ...GOALS.map((goal) => ({
+              id: goal.id,
+              name: goal.name,
+              description: `${goal.description} Deadline: ${goal.durationDays} days.`,
+            })),
+          ].map((option) => {
+            const selected = goalId === option.id;
+            return (
+              <Pressable
+                key={option.id ?? 'sandbox'}
+                accessibilityRole="radio"
+                accessibilityState={{ selected }}
+                accessibilityLabel={option.name}
+                onPress={() => {
+                  setGoalId(option.id);
+                  haptics.select();
+                }}
+                style={({ pressed }) => [
+                  styles.biomeRow,
+                  selected && styles.biomeRowSelected,
+                  pressed && !selected && styles.biomeRowPressed,
+                ]}
+              >
+                <View style={styles.biomeCopy}>
+                  <AppText variant="heading" style={styles.biomeName}>
+                    {option.name}
+                  </AppText>
+                  <AppText variant="secondary" numberOfLines={2}>
+                    {option.description}
+                  </AppText>
+                </View>
+                {selected ? <Feather name="check" size={18} color={colors.accent} /> : null}
+              </Pressable>
+            );
+          })}
+        </View>
       </View>
 
       <View style={styles.section}>

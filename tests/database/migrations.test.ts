@@ -51,10 +51,10 @@ describe('database migrations', () => {
     const db = new DatabaseSync(':memory:');
     try {
       const version = await runMigrations(fakeDatabase(db) as never);
-      expect(version).toBe(9);
+      expect(version).toBe(10);
 
       const versionRow = db.prepare('PRAGMA user_version;').get() as { user_version: number };
-      expect(versionRow.user_version).toBe(9);
+      expect(versionRow.user_version).toBe(10);
 
       const analyticsTables = db
         .prepare("SELECT name FROM sqlite_master WHERE type = 'table';")
@@ -98,6 +98,11 @@ describe('database migrations', () => {
           'offline_max_hours',
           'progression_accounted_through',
           'manually_paused',
+          'goal_id',
+          'goal_status',
+          'goal_started_tick',
+          'goal_stars',
+          'goal_completed_tick',
         ]),
       );
 
@@ -124,6 +129,18 @@ describe('database migrations', () => {
       expect(world.organism_state).toBeNull();
       expect(world.offline_enabled).toBe(0);
       expect(world.progression_accounted_through).toBeNull();
+
+      const goal = db
+        .prepare(
+          `SELECT goal_id, goal_status, goal_started_tick, goal_stars, goal_completed_tick
+           FROM worlds WHERE id = 'world-a';`,
+        )
+        .get() as Record<string, unknown>;
+      expect(goal.goal_id).toBeNull();
+      expect(goal.goal_status).toBe('active');
+      expect(goal.goal_started_tick).toBe(0);
+      expect(goal.goal_stars).toBe(0);
+      expect(goal.goal_completed_tick).toBeNull();
     } finally {
       db.close();
     }
@@ -146,7 +163,7 @@ describe('database migrations', () => {
         .get();
 
       const version = await runMigrations(fake as never);
-      expect(version).toBe(9);
+      expect(version).toBe(10);
 
       const after = db
         .prepare(
