@@ -21,7 +21,7 @@ import type { WorldSimulation } from '@/domain/simulation/types';
 import type { TerrainGrid } from '@/domain/terrain/types';
 import type { VegetationEntity, VegetationState } from '@/domain/vegetation/types';
 import { stageForGrowth } from '@/domain/vegetation/lifecycle';
-import { getSpecies as getPlantSpecies } from '@/domain/vegetation/species';
+import { getSpecies as getPlantSpecies, producesNectar } from '@/domain/vegetation/species';
 import { cloneVegetation, refreshVegetationDerived } from '@/domain/vegetation/types';
 import { assertValidVegetation } from '@/domain/vegetation/validation';
 import { rebuildShade } from '@/engine/vegetation/shade';
@@ -66,7 +66,6 @@ const NEIGHBOURS: readonly [number, number][] = [
   [-1, -1],
 ];
 
-const FLOWERING_PLANTS = new Set(['wildflower', 'shrub']);
 const NECTAR_MAX = 140;
 const AQUATIC_FOOD_MAX = 120;
 
@@ -79,11 +78,11 @@ function indexOf(state: OrganismState, x: number, y: number): number {
 }
 
 function isFlowering(plant: VegetationEntity): boolean {
-  if (plant.dead || !FLOWERING_PLANTS.has(plant.speciesId)) {
+  if (plant.dead) {
     return false;
   }
   const species = getPlantSpecies(plant.speciesId);
-  return plant.growth >= species.matureGrowth;
+  return producesNectar(species) && plant.growth >= species.matureGrowth * 0.8;
 }
 
 function plantAt(vegetation: VegetationState, x: number, y: number): VegetationEntity | null {
@@ -164,7 +163,7 @@ function refreshNectarAndFood(
         (organisms.nectar[index] ?? 0) + 8,
       );
     }
-    if (plant.speciesId === 'aquatic_plant') {
+    if (getPlantSpecies(plant.speciesId).aquatic) {
       organisms.aquaticFood[index] = Math.min(
         AQUATIC_FOOD_MAX,
         (organisms.aquaticFood[index] ?? 0) + 6,
@@ -241,7 +240,10 @@ function findFoodTarget(
   entity: OrganismEntity,
 ): FoodTarget | null {
   const species = getOrganismSpecies(entity.speciesId);
-  const radius = Math.min(6, Math.max(1, species.searchRadius));
+  const radius =
+    species.role === 'predator'
+      ? Math.min(8, Math.max(4, species.searchRadius + 2))
+      : Math.min(6, Math.max(1, species.searchRadius));
   let best: FoodTarget | null = null;
   let bestDistance = Infinity;
 
@@ -263,7 +265,7 @@ function findFoodTarget(
           target = { kind: 'prey', x: prey.x, y: prey.y, entityId: prey.id };
         }
       }
-      if (!target &&         foodAt(organisms, vegetation, entity, x, y)) {
+      if (!target && foodAt(organisms, vegetation, entity, x, y)) {
         const index = indexOf(organisms, x, y);
         if (species.foods.nectar && (organisms.nectar[index] ?? 0) > 0) {
           target = { kind: 'flower', x, y, entityId: null };
@@ -299,7 +301,10 @@ function findWaterTarget(
   entity: OrganismEntity,
 ): FoodTarget | null {
   const species = getOrganismSpecies(entity.speciesId);
-  const radius = Math.min(6, Math.max(1, species.searchRadius));
+  const radius =
+    species.role === 'predator'
+      ? Math.min(8, Math.max(4, species.searchRadius + 2))
+      : Math.min(6, Math.max(1, species.searchRadius));
   let best: FoodTarget | null = null;
   let bestDistance = Infinity;
   for (let dy = -radius; dy <= radius; dy += 1) {
@@ -334,7 +339,10 @@ function findHabitatTarget(
   entity: OrganismEntity,
 ): FoodTarget | null {
   const species = getOrganismSpecies(entity.speciesId);
-  const radius = Math.min(6, Math.max(1, species.searchRadius));
+  const radius =
+    species.role === 'predator'
+      ? Math.min(8, Math.max(4, species.searchRadius + 2))
+      : Math.min(6, Math.max(1, species.searchRadius));
   let best: FoodTarget | null = null;
   let bestDistance = Infinity;
   for (let dy = -radius; dy <= radius; dy += 1) {
@@ -537,7 +545,7 @@ function feedAt(
       });
       return false;
     }
-    const captureChance = 0.72;
+    const captureChance = 0.65;
     if (nextRandom(organisms) > captureChance) {
       entity.lastFeedTick = simulation.tick;
       return false;
@@ -545,7 +553,7 @@ function feedAt(
     killOrganism(organisms, prey, 'predation', simulation.tick, 0.2);
     const preySpecies = getOrganismSpecies(prey.speciesId);
     addOrganic(vegetation, index, preySpecies.bodyBiomass * 0.2);
-    entity.hunger = clamp01(entity.hunger - 0.5);
+    entity.hunger = clamp01(entity.hunger - 0.55);
     entity.energy = clamp01(entity.energy + 0.28);
     entity.lastFeedTick = simulation.tick;
     entity.behavior = 'feeding';
@@ -666,6 +674,16 @@ function reproduce(
   ) {
     return false;
   }
+  if (species.role === 'predator') {
+    const predatorCount = organisms.stats.populationBySpecies[entity.speciesId] ?? 0;
+    let compatiblePrey = 0;
+    for (const preyId of species.foods.prey) {
+      compatiblePrey += organisms.stats.populationBySpecies[preyId] ?? 0;
+    }
+    if (compatiblePrey < (predatorCount + 1) * 3) {
+      return false;
+    }
+  }
   if (nextRandom(organisms) > species.reproduction.probability) {
     return false;
   }
@@ -779,7 +797,7 @@ function updateNeeds(
   entity.ageTicks += ORGANISM_INTERVAL_TICKS;
   const activity = moved ? 1.25 : rested ? 0.6 : 1;
   entity.hunger = clamp01(
-    entity.hunger + species.hungerRate * activity * (suitability.temperature < 0.5 ? 1.15 : 1),
+    entity.hunger + species.hungerRate * activity * (suitability.temperature < 0.5 ? 1 : 0.8),
   );
   entity.energy = clamp01(
     entity.energy -
@@ -792,7 +810,7 @@ function updateNeeds(
     entity.hydration = 1;
   }
   if (suitability.limiting < 0.3 || suitability.flooded) {
-    entity.health = clamp01(entity.health - 0.035);
+    entity.health = clamp01(entity.health - (suitability.flooded ? 0.035 : 0.018));
     entity.stressTicks += 1;
     entity.behavior = 'avoiding_stress';
   } else {
@@ -867,6 +885,14 @@ export function stepOrganisms(
 
     const hydrationLow =
       species.hydrationRate > 0 && entity.hydration < 0.35;
+    const predator = species.role === 'predator';
+    let compatiblePreyCount = 0;
+    if (predator) {
+      for (const preyId of species.foods.prey) {
+        compatiblePreyCount += organisms.stats.populationBySpecies[preyId] ?? 0;
+      }
+    }
+    const canHunt = !predator || compatiblePreyCount > 2 || entity.hunger > 0.78;
     const targetIsCurrentFood =
       entity.targetKind !== null &&
       entity.targetKind !== 'water' &&
@@ -884,37 +910,38 @@ export function stepOrganisms(
         entity.lastBehaviorTick = simulation.tick;
       } else {
         let target: FoodTarget | null = null;
-        if (entity.targetKind === 'water' && entity.targetX !== null && entity.targetY !== null) {
-          target = {
-            kind: 'water',
-            x: entity.targetX,
-            y: entity.targetY,
-            entityId: null,
-          };
-        }
-        target ??= findWaterTarget(organisms, grid, entity);
+        target = findWaterTarget(organisms, grid, entity);
         if (target) {
           setTarget(entity, target);
           entity.behavior = 'moving_to_water';
           moved = tryMove(organisms, grid, entity, target.x, target.y, simulation.tick);
+        }
+        if (!moved) {
+          setTarget(entity, null);
+          moved = explore(organisms, grid, entity, simulation.tick);
         }
       }
       if (!moved && !rested) {
         rested = true;
       }
     } else if (
+      canHunt &&
       (targetIsCurrentFood ||
         foodAt(organisms, vegetation, entity, entity.x, entity.y)) &&
-      (entity.hunger > 0.25 || entity.energy < 0.6)
+      (predator ? entity.hunger > 0.45 : entity.hunger > 0.25 || entity.energy < 0.6)
     ) {
       const fed = feedAt(organisms, vegetation, entity, simulation);
-      if (!fed) {
+      if (!fed && !predator) {
         setTarget(entity, null);
       }
       rested = true;
-    } else if (entity.hunger > 0.5 || (entity.energy < 0.55 && entity.hunger > 0.3)) {
+    } else if (
+      canHunt &&
+      (entity.hunger > (predator ? 0.45 : 0.5) ||
+        (entity.energy < 0.55 && entity.hunger > 0.3))
+    ) {
       let target: FoodTarget | null = null;
-      if (entity.targetKind && entity.targetX !== null && entity.targetY !== null) {
+      if (entity.targetKind && entity.targetKind !== 'water' && entity.targetX !== null && entity.targetY !== null) {
         target = {
           kind: entity.targetKind,
           x: entity.targetX,
@@ -929,6 +956,8 @@ export function stepOrganisms(
           );
           if (!prey || prey.dead || !species.foods.prey.includes(prey.speciesId)) {
             target = null;
+          } else {
+            target = { ...target, x: prey.x, y: prey.y };
           }
         } else if (!foodAt(organisms, vegetation, entity, target.x, target.y)) {
           target = null;
@@ -937,17 +966,35 @@ export function stepOrganisms(
       target ??= findFoodTarget(organisms, vegetation, entity);
       if (target) {
         setTarget(entity, target);
-        if (target.x === entity.x && target.y === entity.y) {
+        const distance = Math.max(Math.abs(target.x - entity.x), Math.abs(target.y - entity.y));
+        if (distance === 0 || (target.kind === 'prey' && distance === 1)) {
           const fed = feedAt(organisms, vegetation, entity, simulation);
-          if (!fed) {
+          rested = fed;
+          if (!fed && target.kind !== 'prey') {
             setTarget(entity, null);
           }
         } else {
           entity.behavior = 'moving_to_food';
-          moved = tryMove(organisms, grid, entity, target.x, target.y, simulation.tick);
+          const steps = Math.min(2, Math.max(1, Math.round(species.speed)));
+          for (let step = 0; step < steps; step += 1) {
+            const remaining = Math.max(Math.abs(target.x - entity.x), Math.abs(target.y - entity.y));
+            if (remaining <= (target.kind === 'prey' ? 1 : 0)) {
+              break;
+            }
+            if (!tryMove(organisms, grid, entity, target.x, target.y, simulation.tick)) {
+              break;
+            }
+            moved = true;
+          }
+          if (!moved) {
+            setTarget(entity, null);
+            moved = explore(organisms, grid, entity, simulation.tick);
+          }
         }
       } else {
         entity.behavior = 'searching_food';
+        setTarget(entity, null);
+        moved = explore(organisms, grid, entity, simulation.tick);
       }
     } else if (entity.energy < 0.25) {
       entity.behavior = 'resting';

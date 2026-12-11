@@ -13,20 +13,18 @@ function starText(stars: number): string {
 export function GoalBanner({ view }: { view: GoalView }) {
   const { definition, outcome, status, stars } = view;
   const finished = status !== 'active';
-  const daysLeft = Math.ceil(outcome.daysLeft);
+  const daysLeft = Math.ceil(outcome?.daysLeft ?? 0);
   const statusText = finished
     ? status === 'won'
       ? `Won · ${starText(stars)}`
       : 'Lost'
-    : `${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left`;
+    : daysLeft > 0 ? `${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left` : 'Saving result';
 
   return (
     <View
       style={styles.container}
       accessible
-      accessibilityLabel={`Goal ${definition.name}. ${outcome.measurement.detail}. ${
-        finished ? (status === 'won' ? `Won with ${stars} of 3 stars` : 'Lost') : `${daysLeft} days left`
-      }`}
+      accessibilityLabel={`Goal ${definition.name}. ${statusText}. ${outcome?.measurement.detail ?? ''}`}
     >
       <View style={styles.row}>
         <AppText variant="caption" tone={colors.sun} numberOfLines={1}>
@@ -40,20 +38,16 @@ export function GoalBanner({ view }: { view: GoalView }) {
           {statusText}
         </AppText>
       </View>
-      <View style={styles.track}>
-        <View
-          style={[
-            styles.fill,
-            {
-              width: `${Math.round(outcome.measurement.progress * 100)}%`,
-              backgroundColor: status === 'lost' ? colors.danger : colors.accent,
-            },
-          ]}
-        />
-      </View>
-      <AppText variant="caption" tone={colors.textSecondary} numberOfLines={1}>
-        {outcome.measurement.detail}
-      </AppText>
+      {outcome ? (
+        <>
+          <View style={styles.track}>
+            <View style={[styles.fill, { width: `${Math.round(outcome.measurement.progress * 100)}%` }]} />
+          </View>
+          <AppText variant="caption" tone={colors.textSecondary} numberOfLines={1}>
+            {outcome.measurement.detail}
+          </AppText>
+        </>
+      ) : null}
     </View>
   );
 }
@@ -82,5 +76,6 @@ const styles = StyleSheet.create({
   fill: {
     height: 4,
     borderRadius: radius.sm,
+    backgroundColor: colors.accent,
   },
 });

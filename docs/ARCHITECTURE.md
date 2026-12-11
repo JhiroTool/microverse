@@ -51,7 +51,7 @@ Analytics sampling runs on the documented interval and never drives ecology.
 ## Persistence
 
 - One `expo-sqlite` connection with WAL, foreign keys and a busy timeout.
-- Nine append-only migrations, each applied in a transaction with
+- Ten append-only migrations, each applied in a transaction with
   `PRAGMA user_version`.
 - `saveWorldSnapshot` writes terrain chunks, simulation, vegetation, organisms,
   preview and progression in one transaction with revision checks.

@@ -59,6 +59,8 @@ export interface WorldGoalState {
   /** 0–3, only meaningful once the goal is finished. */
   stars: number;
   completedTick: number | null;
+  /** Measurement text for the result shown at completion. */
+  resultDetail?: string;
 }
 
 export function defaultGoalState(): WorldGoalState {

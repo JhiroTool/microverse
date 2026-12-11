@@ -16,7 +16,7 @@ export const MINUTES_PER_DAY = 1440;
 /** Phase 02 worlds migrate to Day 1, 06:00. */
 export const SIMULATION_START_TICK = 36;
 
-export const SIMULATION_SPEEDS: readonly SimulationSpeed[] = [1, 2, 5, 10];
+export const SIMULATION_SPEEDS: readonly SimulationSpeed[] = [1, 2, 5, 10, 25];
 export const DEFAULT_SIMULATION_SPEED: SimulationSpeed = 1;
 
 /** Real milliseconds for one tick at 1× speed. */

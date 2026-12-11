@@ -18,6 +18,7 @@ import {
   MAX_PHOTO_BYTES,
   isPhotoSizeAllowed,
   photoBytesFromBase64,
+  photoCrop,
   photoFileName,
 } from '@/domain/photography';
 
@@ -147,5 +148,15 @@ describe('isometric model', () => {
     expect(bounds.centerX).toBeCloseTo(0);
     expect(bounds.width).toBeGreaterThan(0);
     expect(bounds.height).toBeGreaterThan(0);
+  });
+});
+describe('photo framing', () => {
+  it('centers a crop in either orientation and keeps the original full view', () => {
+    expect(photoCrop(360, 640, 'full')).toEqual({ x: 0, y: 0, width: 360, height: 640 });
+    expect(photoCrop(360, 640, 'square')).toEqual({ x: 0, y: 140, width: 360, height: 360 });
+    expect(photoCrop(640, 360, 'square')).toEqual({ x: 140, y: 0, width: 360, height: 360 });
+    const landscape = photoCrop(360, 640, 'landscape');
+    expect(landscape.width / landscape.height).toBeCloseTo(16 / 9);
+    expect(landscape.y + landscape.height / 2).toBe(320);
   });
 });

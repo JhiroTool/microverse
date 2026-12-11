@@ -55,6 +55,12 @@ cd android
 ./gradlew assembleRelease
 ```
 
+Run `npm run verify:android` from the repository root before building. It
+checks the generated app ID, version code, and version name against `app.json`.
+After building, run `npm run verify:android -- <apk> <sdk-build-tools>` to
+verify the artifact. Pass the previous release certificate's SHA-256 fingerprint
+as the last argument to check for signing continuity.
+
 The APK is written to
 `android/app/build/outputs/apk/release/app-release.apk`.
 
@@ -107,6 +113,19 @@ aapt dump badging app-release.apk | head -5   # package, version, label
 apksigner verify --print-certs app-release.apk
 unzip -l app-release.apk | tail -5            # size and contents
 ```
+
+### Android playtest
+
+- On a small screen, complete the guide, open a goal world, and check that the
+  banner and result dialog fit with the transport and inspector controls open.
+- Background and resume a running world. Try both offline cancellation choices,
+  close the world, and reopen it to check what time remains queued.
+- Export a world, import it as a new world, and restore an older snapshot into
+  a goal world. Confirm the snapshot restores ecology and preserves elapsed goal time.
+- Capture a square and landscape PNG during rain or at night. Check the framing,
+  lighting, weather, and Android share sheet.
+- Open a 64 × 64 world and pan or zoom at 10× speed. Record frame timing and
+  the effective simulation speed on a representative Android device.
 
 Confirm:
 

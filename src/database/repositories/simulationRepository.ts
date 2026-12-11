@@ -2,6 +2,7 @@ import { getDatabase } from '@/database/client';
 import { DatabaseError, toDatabaseError } from '@/database/errors';
 import { toSimulationColumns } from '@/database/mappers/simulationMapper';
 import { getSimulationRules } from '@/domain/simulation/rules';
+import type { WorldGoalState } from '@/domain/challenges/types';
 import type { VegetationState } from '@/domain/vegetation/types';
 import { validateVegetation } from '@/domain/vegetation/validation';
 import type { OrganismState } from '@/domain/organisms/types';
@@ -75,6 +76,7 @@ export interface WorldSnapshotWrite {
   preview: string | null;
   previewRevision: number;
   progression?: WorldProgressionState;
+  goal?: WorldGoalState;
 }
 
 interface SnapshotRow {
@@ -95,7 +97,7 @@ export async function saveWorldSnapshot(write: WorldSnapshotWrite): Promise<bool
   if (!terrainValidation.ok) {
     throw new DatabaseError(terrainValidation.reason);
   }
-  const rules = getSimulationRules('temperate_forest');
+  const rules = getSimulationRules(write.simulation.biomeId ?? 'temperate_forest');
   const simulationIssue = validateSimulation(write.simulation, rules);
   if (simulationIssue !== null) {
     throw new DatabaseError(simulationIssue);
@@ -217,6 +219,14 @@ export async function saveWorldSnapshot(write: WorldSnapshotWrite): Promise<bool
           write.worldId,
         ],
       );
+      if (write.goal?.goalId && write.goal.status !== 'active') {
+        await transaction.runAsync(
+          `UPDATE worlds SET goal_status = ?, goal_stars = ?, goal_completed_tick = ?
+           WHERE id = ? AND goal_id = ? AND goal_status = 'active' AND goal_started_tick = ?;`,
+          [write.goal.status, write.goal.stars, write.goal.completedTick, write.worldId,
+            write.goal.goalId, write.goal.startedTick],
+        );
+      }
       applied = true;
     });
 

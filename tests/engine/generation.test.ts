@@ -74,7 +74,7 @@ describe('deterministic generation', () => {
 });
 
 describe('water placement', () => {
-  const cases: Array<{ size: number; coverage: number }> = [];
+  const cases: { size: number; coverage: number }[] = [];
   for (const size of [24, 48, 64]) {
     for (const coverage of [0, 10, 25, 60]) {
       cases.push({ size, coverage });

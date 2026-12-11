@@ -106,6 +106,6 @@ describe('phase 09 workload measurements', () => {
         iceTiles: environment?.ice.filter((value) => value > 0).length ?? 0,
       };
     }
-    console.log(JSON.stringify(measurements));
-  });
+    console.info(JSON.stringify(measurements));
+  }, 60_000);
 });

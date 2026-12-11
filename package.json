@@ -6,8 +6,9 @@
   "scripts": {
     "start": "expo start",
     "android": "expo run:android",
+    "verify:android": "node scripts/verify-android-release.mjs",
     "typecheck": "tsc --noEmit",
-    "lint": "expo lint",
+    "lint": "expo lint app src tests scripts",
     "test": "vitest run",
     "icons": "node scripts/generate-icons.mjs"
   },

@@ -2,8 +2,7 @@ import { integrityDigest } from '@/domain/archives/types';
 import type { SnapshotMetadata } from '@/domain/snapshots/types';
 import { SNAPSHOT_SCHEMA_VERSION } from '@/domain/snapshots/types';
 import { SIMULATION_RULES_VERSION } from '@/domain/simulation/types';
-import { VEGETATION_RULES_VERSION } from '@/domain/vegetation/types';
-import { ORGANISM_RULES_VERSION } from '@/domain/organisms/types';
+import { isSupportedRulesVersion } from '@/domain/simulation/rules';
 import type { World } from '@/domain/world/types';
 import type { BiomeId } from '@/domain/biomes';
 import {
@@ -73,11 +72,7 @@ function assertCompatible(metadata: SnapshotMetadata): void {
       'This snapshot was created by an unsupported app version.',
     );
   }
-  if (
-    metadata.simulationRulesVersion !== SIMULATION_RULES_VERSION ||
-    metadata.simulationRulesVersion !== VEGETATION_RULES_VERSION ||
-    metadata.simulationRulesVersion !== ORGANISM_RULES_VERSION
-  ) {
+  if (!isSupportedRulesVersion(metadata.simulationRulesVersion)) {
     throw new ExperimentBaselineError(
       'unsupported',
       'This snapshot was created with incompatible simulation rules.',
@@ -159,7 +154,7 @@ async function describeBaseline(
     sourceWorldId: metadata.worldId,
     biomeId: (source.simulation.biomeId ?? 'temperate_forest') as BiomeId,
     tick: source.simulation.tick,
-    rulesVersion: metadata.simulationRulesVersion,
+    rulesVersion: SIMULATION_RULES_VERSION,
     digest: digestOf(snapshotId, metadata, state),
     width: source.grid.width,
     height: source.grid.height,

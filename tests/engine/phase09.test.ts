@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { requireValue } from '../helpers/requireValue';
 
 import { BIOME_LIST, getBiome } from '@/domain/biomes';
 import { generateTerrain } from '@/engine/generation/generateTerrain';
@@ -28,8 +29,7 @@ import { processCatchUp } from '@/engine/offline/catchUp';
 import { stepVegetation } from '@/engine/vegetation/biology';
 import { stepOrganisms } from '@/engine/organisms/step';
 import { BIOLOGICAL_INTERVAL_TICKS } from '@/domain/vegetation/types';
-import { toSimulationColumns } from '@/database/mappers/simulationMapper';
-import { mapSimulationRow } from '@/database/mappers/simulationMapper';
+import { toSimulationColumns , mapSimulationRow } from '@/database/mappers/simulationMapper';
 
 function worldFor(biomeId: (typeof BIOME_LIST)[number]['id'], seed = 12345) {
   const profile = getBiome(biomeId).environment;
@@ -175,12 +175,12 @@ describe('Phase 09 seasonal and weather systems', () => {
     const first = buildWorld('temperate_forest');
     first.simulation = {
       ...first.simulation,
-      environment: { ...first.simulation.environment!, autonomousWeather: true },
+      environment: { ...requireValue(first.simulation.environment), autonomousWeather: true },
     };
     const second = buildWorld('temperate_forest');
     second.simulation = {
       ...second.simulation,
-      environment: { ...second.simulation.environment!, autonomousWeather: true },
+      environment: { ...requireValue(second.simulation.environment), autonomousWeather: true },
     };
     const runA = advance(first.grid, first.simulation, first.rules, 240);
     const runB = advance(second.grid, second.simulation, second.rules, 240);
@@ -188,10 +188,10 @@ describe('Phase 09 seasonal and weather systems', () => {
     expect(runA.weather.some((weather) => isRainCondition(weather) || weather === 'cloudy')).toBe(
       true,
     );
-    expect(runA.simulation.environment!.weather.remainingTicks).toBeGreaterThanOrEqual(0);
-    expect(runA.simulation.environment!.weather.remainingTicks).toBeLessThanOrEqual(36);
-    expect(runA.simulation.environment!.weather.intensity).toBeGreaterThanOrEqual(0);
-    expect(runA.simulation.environment!.weather.intensity).toBeLessThanOrEqual(1);
+    expect(requireValue(runA.simulation.environment).weather.remainingTicks).toBeGreaterThanOrEqual(0);
+    expect(requireValue(runA.simulation.environment).weather.remainingTicks).toBeLessThanOrEqual(36);
+    expect(requireValue(runA.simulation.environment).weather.intensity).toBeGreaterThanOrEqual(0);
+    expect(requireValue(runA.simulation.environment).weather.intensity).toBeLessThanOrEqual(1);
   });
 
   it('honours a manual weather override until its bounded duration expires', () => {
@@ -207,18 +207,18 @@ describe('Phase 09 seasonal and weather systems', () => {
       } satisfies SimulationCommand,
       rules,
     );
-    expect(simulation.environment!.weather.condition).toBe('heavy_rain');
+    expect(requireValue(simulation.environment).weather.condition).toBe('heavy_rain');
     simulation = advance(built.grid, simulation, rules, 5).simulation;
-    expect(simulation.environment!.weather.condition).toBe('clear');
-    expect(simulation.environment!.weather.manualOverride).toBeNull();
+    expect(requireValue(simulation.environment).weather.condition).toBe('clear');
+    expect(requireValue(simulation.environment).weather.manualOverride).toBeNull();
   });
 
   it('provides biome-specific rain and snow eligibility', () => {
     const tundra = buildWorld('frozen_tundra');
-    const tundraWeather = tundra.simulation.environment!.weather.condition;
+    const tundraWeather = requireValue(tundra.simulation.environment).weather.condition;
     expect(isSnowCondition(tundraWeather) || tundraWeather === 'cloudy').toBe(true);
     const desert = buildWorld('desert');
-    expect(desert.simulation.environment!.weather.condition).not.toBe('heavy_snow');
+    expect(requireValue(desert.simulation.environment).weather.condition).not.toBe('heavy_snow');
   });
 });
 
@@ -241,7 +241,7 @@ describe('Phase 09 snow, ice and resource accounting', () => {
       built.rules,
     );
     const cold = advance(built.grid, simulation, built.rules, 24).simulation;
-    const snowTotal = cold.environment!.snow.reduce((sum, value) => sum + value, 0);
+    const snowTotal = requireValue(cold.environment).snow.reduce((sum, value) => sum + value, 0);
     expect(snowTotal).toBeGreaterThan(0);
     expect(snowTotal).toBeLessThanOrEqual(255 * built.grid.width * built.grid.height);
 
@@ -251,9 +251,9 @@ describe('Phase 09 snow, ice and resource accounting', () => {
       built.rules,
     );
     const warm = advance(built.grid, simulation, built.rules, 120).simulation;
-    const laterSnow = warm.environment!.snow.reduce((sum, value) => sum + value, 0);
+    const laterSnow = requireValue(warm.environment).snow.reduce((sum, value) => sum + value, 0);
     expect(laterSnow).toBeLessThan(snowTotal);
-    expect(warm.environment!.snow.every((value) => value >= 0 && value <= 255)).toBe(true);
+    expect(requireValue(warm.environment).snow.every((value) => value >= 0 && value <= 255)).toBe(true);
   });
 
   it('freezes and thaws liquid water while preserving bounded quantities', () => {
@@ -266,10 +266,10 @@ describe('Phase 09 snow, ice and resource accounting', () => {
       built.rules,
     );
     const frozen = advance(built.grid, simulation, built.rules, 40).simulation;
-    const iceTotal = frozen.environment!.ice.reduce((sum, value) => sum + value, 0);
+    const iceTotal = requireValue(frozen.environment).ice.reduce((sum, value) => sum + value, 0);
     expect(iceTotal).toBeGreaterThan(0);
-    expect(frozen.environment!.ice.every((value) => value >= 0 && value <= 255)).toBe(true);
-    expect(frozen.environment!.snow.every((value) => value >= 0 && value <= 255)).toBe(true);
+    expect(requireValue(frozen.environment).ice.every((value) => value >= 0 && value <= 255)).toBe(true);
+    expect(requireValue(frozen.environment).snow.every((value) => value >= 0 && value <= 255)).toBe(true);
 
     simulation = applySimulationCommand(
       frozen,
@@ -277,7 +277,7 @@ describe('Phase 09 snow, ice and resource accounting', () => {
       built.rules,
     );
     const thawed = advance(built.grid, simulation, built.rules, 80).simulation;
-    const thawedIce = thawed.environment!.ice.reduce((sum, value) => sum + value, 0);
+    const thawedIce = requireValue(thawed.environment).ice.reduce((sum, value) => sum + value, 0);
     expect(thawedIce).toBeLessThan(iceTotal);
     expect(validateSimulation(thawed, built.rules)).toBeNull();
   });
@@ -296,16 +296,16 @@ describe('Phase 09 environmental events', () => {
       },
       built.rules,
     );
-    expect(simulation.environment!.events).toHaveLength(1);
-    expect(activeEventModifiers(simulation.environment!).rainMultiplier).toBeLessThan(1);
-    const eventId = simulation.environment!.events[0]!.instanceId;
+    expect(requireValue(simulation.environment).events).toHaveLength(1);
+    expect(activeEventModifiers(requireValue(simulation.environment)).rainMultiplier).toBeLessThan(1);
+    const eventId = requireValue(requireValue(simulation.environment).events[0]).instanceId;
     simulation = applySimulationCommand(
       simulation,
       { type: 'EndEnvironmentalEvent', instanceId: eventId },
       built.rules,
     );
-    expect(simulation.environment!.events).toHaveLength(0);
-    expect(simulation.environment!.eventCooldowns.drought).toBeGreaterThan(0);
+    expect(requireValue(simulation.environment).events).toHaveLength(0);
+    expect(requireValue(simulation.environment).eventCooldowns.drought).toBeGreaterThan(0);
   });
 
   it('makes sustained rainfall events produce actual precipitation', () => {
@@ -322,7 +322,7 @@ describe('Phase 09 environmental events', () => {
     );
     const after = advance(built.grid, simulation, built.rules, 3).simulation;
     expect(isRainCondition(after.weather)).toBe(true);
-    expect(after.environment!.weather.condition).toBe('moderate_rain');
+    expect(requireValue(after.environment).weather.condition).toBe('moderate_rain');
     expect(after.rainfallIntensity).toBeGreaterThan(0);
   });
 
@@ -367,10 +367,10 @@ describe('Phase 09 environmental events', () => {
 
   it('does not enable autonomous events by default', () => {
     const built = buildWorld('wetland');
-    expect(built.simulation.environment!.eventFrequency).toBe('disabled');
-    expect(built.simulation.environment!.events).toHaveLength(0);
+    expect(requireValue(built.simulation.environment).eventFrequency).toBe('disabled');
+    expect(requireValue(built.simulation.environment).events).toHaveLength(0);
     const result = startEnvironmentalEvent({
-      environment: built.simulation.environment!,
+      environment: requireValue(built.simulation.environment),
       type: 'flooding',
       intensity: 1,
       durationTicks: 144,
@@ -424,7 +424,7 @@ describe('Phase 09 vegetation, organisms and persistence', () => {
       seed: built.world.seed,
     });
     const environment = {
-      ...built.simulation.environment!,
+      ...requireValue(built.simulation.environment),
       autonomousWeather: true,
     };
     const start: WorldSimulation = { ...built.simulation, environment };

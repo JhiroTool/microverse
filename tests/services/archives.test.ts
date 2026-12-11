@@ -1,13 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('@/database/client', () => ({
-  getDatabase: async () => {
-    throw new Error('Database is not used by archive validation tests.');
-  },
-}));
-
 import { generateTerrain } from '@/engine/generation/generateTerrain';
 import { createInitialSimulation } from '@/engine/simulation/initialize';
+import { SIMULATION_RULES_VERSION, type WorldSimulation } from '@/domain/simulation/types';
 import { createInitialVegetation } from '@/engine/vegetation/initialize';
 import { createEmptyOrganisms } from '@/domain/organisms/types';
 import {
@@ -20,6 +15,12 @@ import {
 import { hashTerrainGrid } from '@/domain/terrain/grid';
 import { integrityDigest } from '@/domain/archives/types';
 import { encodeBase64, decodeBase64 } from '@/utils/base64';
+
+vi.mock('@/database/client', () => ({
+  getDatabase: async () => {
+    throw new Error('Database is not used by archive validation tests.');
+  },
+}));
 
 const SIZE = 24;
 
@@ -126,6 +127,20 @@ describe('portable world archives', () => {
     const tampered = JSON.parse(JSON.stringify(archive)) as typeof archive;
     tampered.payload.world.name = 'Tampered name';
     expect(() => inspectWorldArchive(JSON.stringify(tampered))).toThrow(ArchiveError);
+  });
+
+  it('loads rules-1 archives into the current simulation without changing the saved terrain', () => {
+    const { archive, grid } = buildArchive();
+    archive.payload.rulesVersions.simulation = 1;
+    archive.payload.simulation = { ...(archive.payload.simulation as WorldSimulation), rulesVersion: 1 };
+    archive.manifest.simulationRulesVersions.simulation = 1;
+    const payload = JSON.stringify(archive.payload);
+    archive.manifest.payloadSize = payload.length;
+    archive.manifest.integrityDigest = integrityDigest(payload);
+
+    const restored = decodeWorldArchive(JSON.stringify(archive));
+    expect(restored.simulation.rulesVersion).toBe(SIMULATION_RULES_VERSION);
+    expect(hashTerrainGrid(restored.grid)).toBe(hashTerrainGrid(grid));
   });
 
   it('rejects unsupported archive versions before trusting the payload', () => {

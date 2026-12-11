@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { requireValue } from '../helpers/requireValue';
 
 import {
   SPECIES_LIST,
@@ -204,7 +205,7 @@ describe('growth and lifecycle', () => {
     const grid = flatWorld();
     let state = plantAt(emptyState(), grid, 'grass', 10, 10);
     const species = getSpecies('grass');
-    const initial = state.byTile.get(10 * SIZE + 10)!;
+    const initial = requireValue(state.byTile.get(10 * SIZE + 10));
     const growthBefore = initial.growth;
 
     for (let hour = 0; hour < 120; hour += 1) {
@@ -213,7 +214,7 @@ describe('growth and lifecycle', () => {
       state = stepVegetation(state, grid, environment()).state;
     }
 
-    const plant = state.byTile.get(10 * SIZE + 10)!;
+    const plant = requireValue(state.byTile.get(10 * SIZE + 10));
     expect(plant.growth).toBeGreaterThan(growthBefore);
     expect(plant.growth).toBeLessThanOrEqual(1);
     expect(plant.biomass).toBeLessThanOrEqual(species.maxBiomass);
@@ -241,10 +242,10 @@ describe('growth and lifecycle', () => {
     let state = plantAt(emptyState(), grid, 'grass', 11, 11);
     grid.moisture.fill(0);
     state.nutrients.fill(0);
-    const before = state.byTile.get(11 * SIZE + 11)!.growth;
+    const before = requireValue(state.byTile.get(11 * SIZE + 11)).growth;
 
     state = stepVegetation(state, grid, environment()).state;
-    const plant = state.byTile.get(11 * SIZE + 11)!;
+    const plant = requireValue(state.byTile.get(11 * SIZE + 11));
     expect(plant.growth).toBeLessThanOrEqual(before + 0.0001);
     expect(grid.moisture[11 * SIZE + 11]).toBe(0);
     expect(state.nutrients[11 * SIZE + 11]).toBe(0);
@@ -293,7 +294,7 @@ describe('resources and stress', () => {
     state.nutrients.fill(0);
 
     state = stepVegetation(state, grid, environment()).state;
-    let entity = state.byTile.get(13 * SIZE + 13)!;
+    let entity = requireValue(state.byTile.get(13 * SIZE + 13));
     const stressedHealth = entity.health;
     const suitability = evaluateSuitability(entity, state, grid, environment(), getSpecies('fern'));
     expect(suitability.reasons).toContain('water');
@@ -304,7 +305,7 @@ describe('resources and stress', () => {
     for (let hour = 0; hour < 20; hour += 1) {
       state = stepVegetation(state, grid, environment({ sunlight: 0.45 })).state;
     }
-    entity = state.byTile.get(13 * SIZE + 13)!;
+    entity = requireValue(state.byTile.get(13 * SIZE + 13));
     expect(entity.health).toBeGreaterThan(stressedHealth);
   });
 
@@ -313,7 +314,7 @@ describe('resources and stress', () => {
     let state = plantAt(emptyState(), grid, 'grass', 14, 14);
     grid.water[14 * SIZE + 14] = 120;
     state = stepVegetation(state, grid, environment()).state;
-    const entity = state.byTile.get(14 * SIZE + 14)!;
+    const entity = requireValue(state.byTile.get(14 * SIZE + 14));
 
     expect(evaluateSuitability(entity, state, grid, environment(), getSpecies('grass')).flooded).toBe(
       true,
@@ -331,7 +332,7 @@ describe('shade', () => {
     expect(state.shade[treeIndex]).toBeGreaterThan(0);
 
     const grass = plantAt(state, grid, 'grass', 11, 10);
-    const grassEntity = grass.byTile.get(10 * SIZE + 11)!;
+    const grassEntity = requireValue(grass.byTile.get(10 * SIZE + 11));
     const suitability = evaluateSuitability(
       grassEntity,
       grass,
@@ -348,7 +349,7 @@ describe('reproduction', () => {
     const grid = flatWorld();
     let state = plantAt(emptyState(), grid, 'wildflower', 10, 10);
     makeMature(state, 10, 10, 'wildflower');
-    const parent = state.byTile.get(10 * SIZE + 10)!;
+    const parent = requireValue(state.byTile.get(10 * SIZE + 10));
     parent.health = 1;
     parent.reproCooldownTicks = 0;
 
@@ -364,7 +365,7 @@ describe('reproduction', () => {
     expect(births).toBeGreaterThan(0);
     const children = state.entities.filter((entity) => entity.id !== parent.id);
     expect(children.length).toBeGreaterThan(0);
-    const child = children[0]!;
+    const child = requireValue(children[0]);
     expect(child.stage).toBe('seed');
     expect(Math.max(Math.abs(child.x - 10), Math.abs(child.y - 10))).toBeLessThanOrEqual(
       getSpecies('wildflower').reproduction.radius,
@@ -376,7 +377,7 @@ describe('reproduction', () => {
   it('does not reproduce when immature, unhealthy or disabled', () => {
     const grid = flatWorld();
     let state = plantAt(emptyState(), grid, 'grass', 7, 7);
-    const entity = state.byTile.get(7 * SIZE + 7)!;
+    const entity = requireValue(state.byTile.get(7 * SIZE + 7));
     const results = [];
 
     for (let hour = 0; hour < 12; hour += 1) {
@@ -424,13 +425,13 @@ describe('mortality and decomposition', () => {
   it('dies once at zero health and stops growing and reproducing', () => {
     const grid = flatWorld();
     let state = plantAt(emptyState(), grid, 'grass', 15, 15);
-    const entity = state.byTile.get(15 * SIZE + 15)!;
+    const entity = requireValue(state.byTile.get(15 * SIZE + 15));
     entity.health = 0;
     grid.moisture.fill(0);
     state.nutrients.fill(0);
 
     state = stepVegetation(state, grid, environment({ temperature: 45 })).state;
-    const dead = state.entities.find((entry) => entry.id === entity.id)!;
+    const dead = requireValue(state.entities.find((entry) => entry.id === entity.id));
     expect(dead.dead).toBe(true);
     expect(dead.stage).toBe('dead');
     expect(state.stats.living).toBe(0);
@@ -445,7 +446,7 @@ describe('mortality and decomposition', () => {
   it('decomposes biomass into bounded nutrients and organic matter', () => {
     const grid = flatWorld();
     let state = plantAt(emptyState(), grid, 'grass', 16, 16);
-    const entity = state.byTile.get(16 * SIZE + 16)!;
+    const entity = requireValue(state.byTile.get(16 * SIZE + 16));
     entity.health = 0;
     grid.moisture.fill(0);
     state.nutrients.fill(0);
@@ -453,7 +454,7 @@ describe('mortality and decomposition', () => {
 
     const index = 16 * SIZE + 16;
     const nutrientsBefore = state.nutrients[index] ?? 0;
-    const dead = state.entities.find((entry) => entry.dead)!;
+    const dead = requireValue(state.entities.find((entry) => entry.dead));
     const biomassBefore = dead.biomass;
 
     state = stepVegetation(state, grid, environment()).state;
@@ -592,7 +593,7 @@ describe('persistence codec', () => {
     const grid = flatWorld();
     let state = plantAt(emptyState(), grid, 'grass', 6, 6);
     makeMature(state, 6, 6, 'grass');
-    const entity = state.byTile.get(6 * SIZE + 6)!;
+    const entity = requireValue(state.byTile.get(6 * SIZE + 6));
     entity.dead = true;
     entity.stage = 'dead';
     entity.health = 0;
@@ -604,9 +605,9 @@ describe('persistence codec', () => {
 
     const decoded = decodeVegetation(encodeVegetation(state), SIZE, SIZE);
     expect(decoded.entities).toHaveLength(1);
-    expect(decoded.entities[0]!.dead).toBe(true);
-    expect(decoded.entities[0]!.pollinated).toBe(true);
-    expect(decoded.entities[0]!.stage).toBe('dead');
+    expect(requireValue(decoded.entities[0]).dead).toBe(true);
+    expect(requireValue(decoded.entities[0]).pollinated).toBe(true);
+    expect(requireValue(decoded.entities[0]).stage).toBe('dead');
     expect(decoded.nutrients[index]).toBe(210);
     expect(decoded.organicMatter[index]).toBe(90);
     expect(decoded.stats.dead).toBe(1);
@@ -617,9 +618,9 @@ describe('persistence codec', () => {
     const grid = flatWorld();
     let state = plantAt(emptyState(), grid, 'grass', 4, 4);
     const copy = cloneVegetation(state);
-    copy.entities[0]!.health = 0.1;
+    requireValue(copy.entities[0]).health = 0.1;
     copy.nutrients[0] = 0;
-    expect(state.entities[0]!.health).not.toBe(0.1);
+    expect(requireValue(state.entities[0]).health).not.toBe(0.1);
     expect(state.nutrients[0]).not.toBe(0);
   });
 });

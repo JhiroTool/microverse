@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { requireValue } from '../helpers/requireValue';
 
 import { MAX_STEPS_PER_CYCLE } from '@/domain/simulation/constants';
 import { SimulationScheduler, type SchedulerTimers } from '@/engine/simulation/scheduler';
@@ -30,7 +31,7 @@ function createFakeEnvironment() {
         .filter(([, entry]) => entry.at <= now)
         .sort((left, right) => left[1].at - right[1].at);
       if (due.length > 0) {
-        const [handle, entry] = due[0]!;
+        const [handle, entry] = requireValue(due[0]);
         queue.delete(handle);
         entry.callback();
         fired = true;
@@ -88,6 +89,13 @@ describe('simulation scheduler', () => {
     steps = 0;
     fake.advance(1000);
     expect(steps).toBe(10);
+
+    scheduler.setSpeed(25);
+    steps = 0;
+    for (let i = 0; i < 20; i += 1) {
+      fake.advance(50);
+    }
+    expect(steps).toBe(25);
     scheduler.dispose();
   });
 

@@ -8,6 +8,16 @@ const app = appConfig.expo;
 const android = app.android;
 
 describe('release configuration', () => {
+  it('removes unnecessary permissions contributed by native dependencies', () => {
+    expect(android.blockedPermissions).toEqual(expect.arrayContaining([
+      'android.permission.CAMERA',
+      'android.permission.RECORD_AUDIO',
+      'android.permission.READ_EXTERNAL_STORAGE',
+      'android.permission.WRITE_EXTERNAL_STORAGE',
+      'android.permission.SYSTEM_ALERT_WINDOW',
+    ]));
+  });
+
   it('keeps the product version in one place', () => {
     expect(packageConfig.version).toBe('1.1.0');
     expect(app.version).toBe(packageConfig.version);

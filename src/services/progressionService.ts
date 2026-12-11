@@ -5,10 +5,10 @@ import {
   startCatchUpSession,
 } from '@/database/repositories/progressionRepository';
 import type { OrganismState } from '@/domain/organisms/types';
+import { completeGoalAtTick } from '@/domain/challenges/goals';
 import {
   OFFLINE_RATES,
   calculateElapsedTime,
-  realMsForTicks,
   type ElapsedTimeResult,
   type OfflinePolicy,
   type WorldProgressionState,
@@ -72,7 +72,7 @@ export interface RunOfflineOptions {
   now?: number;
   safetySnapshots: boolean;
   shouldCancel: () => boolean;
-  cancelBehavior?: 'keep' | 'skip';
+  getCancelBehavior?: () => 'keep' | 'skip';
   onProgress?: (progress: CatchUpProgress) => void;
 }
 
@@ -167,6 +167,7 @@ export async function runOfflineProgression(
     }
   }
 
+  let goal = completeGoalAtTick(options.world.goal, options.simulation.tick, options.vegetation, options.organisms);
   const result = await processCatchUp({
     grid: options.grid,
     simulation: options.simulation,
@@ -177,6 +178,9 @@ export async function runOfflineProgression(
     requestedTicks: pending.elapsed.simulatedTicks,
     shouldCancel: options.shouldCancel,
     onProgress: options.onProgress,
+    onTick: (simulation, vegetation, organisms) => {
+      goal = completeGoalAtTick(goal, simulation.tick, vegetation, organisms);
+    },
     onSampleBoundary: ({ grid, simulation, vegetation, organisms }) => {
       const sample = sampling.capture(grid, simulation, vegetation, organisms);
       if (sample) {
@@ -222,7 +226,8 @@ export async function runOfflineProgression(
     };
   }
 
-  if (result.completedTicks === 0) {
+  const skipped = result.status === 'cancelled' && options.getCancelBehavior?.() === 'skip';
+  if (result.completedTicks === 0 && !skipped) {
     await finishCatchUpSession(
       sessionId,
       0,
@@ -237,11 +242,8 @@ export async function runOfflineProgression(
         simulatedTicks: 0,
         startTick: options.simulation.tick,
         endTick: options.simulation.tick,
-        status: options.cancelBehavior === 'skip' ? 'skipped' : 'interrupted',
-        summary:
-          options.cancelBehavior === 'skip'
-            ? 'Offline progression was explicitly skipped.'
-            : 'Offline evolution was interrupted before any tick completed.',
+        status: 'interrupted',
+        summary: 'Offline evolution was interrupted before any tick completed.',
       });
     } catch {
       // Reporting is secondary to the returned world state.
@@ -262,20 +264,11 @@ export async function runOfflineProgression(
     };
   }
 
-  // "Stop and keep progress" leaves the unprocessed interval pending; "skip"
-  // is represented by the caller setting a sentinel cancel mode. The default
-  // (cancelled) preserves remaining work.
-  const nextAccountedThrough =
-    result.status === 'cancelled' && options.cancelBehavior !== 'skip'
-      ? Math.max(
-          options.world.progression.accountedThrough ?? options.world.updatedAt,
-          now - realMsForTicks(result.remainingTicks, options.world.progression),
-        )
-      : now;
+  const nextAccountedThrough = now;
   const progression: WorldProgressionState = {
     ...options.world.progression,
     accountedThrough: nextAccountedThrough,
-    remainder: pending.elapsed.remainder,
+    remainder: skipped ? 0 : pending.elapsed.remainder + result.remainingTicks,
     lastSummary:
       result.completedTicks > 0 ? JSON.stringify(result.summary) : options.world.progression.lastSummary,
   };
@@ -293,6 +286,7 @@ export async function runOfflineProgression(
     preview: serializePreview(buildPreviewCells(result.grid)),
     previewRevision: options.world.previewRevision + 1,
     progression,
+    goal,
   });
   if (!applied) {
     await finishCatchUpSession(sessionId, result.completedTicks, 'failed', nextAccountedThrough);
@@ -324,8 +318,10 @@ export async function runOfflineProgression(
       simulatedTicks: result.completedTicks,
       startTick: options.simulation.tick,
       endTick: result.simulation.tick,
-      status: result.status === 'complete' ? 'completed' : 'partial',
-      summary: result.summary ? summaryLines(result.summary).join(' ') : 'Offline evolution completed.',
+      status: skipped ? 'skipped' : result.status === 'complete' ? 'completed' : 'partial',
+      summary: skipped
+        ? 'Remaining offline progression was skipped.'
+        : summaryLines(result.summary).join(' '),
       createdAt: savedAt,
     });
   } catch (error) {
@@ -339,6 +335,7 @@ export async function runOfflineProgression(
     simulation: result.simulation,
     updatedAt: savedAt,
     progression,
+    goal,
     preview: serializePreview(buildPreviewCells(result.grid)),
   };
 
@@ -349,7 +346,7 @@ export async function runOfflineProgression(
     vegetation: result.vegetation,
     organisms: result.organisms,
     completedTicks: result.completedTicks,
-    remainingTicks: result.remainingTicks,
+    remainingTicks: skipped ? 0 : result.remainingTicks,
     status: result.status,
     summary: result.summary,
     saved: true,

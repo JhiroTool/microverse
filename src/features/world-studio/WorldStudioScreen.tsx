@@ -1,6 +1,6 @@
-import { useRouter, type Href } from 'expo-router';
+import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, BackHandler, StyleSheet, View } from 'react-native';
 
 import { ActionSheet, type ActionSheetItem } from '@/components/feedback/ActionSheet';
 import { EmptyState } from '@/components/feedback/EmptyState';
@@ -11,6 +11,7 @@ import { Screen } from '@/components/layout/Screen';
 import { IconButton } from '@/components/primitives/IconButton';
 import { AppText } from '@/components/primitives/Text';
 import { SIMULATION_START_TICK } from '@/domain/simulation/constants';
+import type { PhotoFrameId } from '@/domain/photography';
 import { TEMPERATE_FOREST_SIMULATION } from '@/domain/simulation/rules';
 import { getBiome, isBiomeId } from '@/domain/biomes';
 import { positionalSeason } from '@/domain/environment/seasons';
@@ -50,6 +51,7 @@ import {
 import { Toolbar } from '@/features/world-studio/tools/Toolbar';
 import { VegetationBar, type VegetationMode } from '@/features/world-studio/tools/VegetationBar';
 import { useStudioWorld } from '@/features/world-studio/useStudioWorld';
+import { StudioEvents } from '@/features/world-studio/StudioEvents';
 import { TerrainCanvas, type TerrainCanvasHandle } from '@/rendering/TerrainCanvas';
 import type { TerrainOverlayId } from '@/rendering/environment/overlay';
 import { ImmersiveChrome, PhotographyChrome } from '@/features/world-studio/immersion/StudioModes';
@@ -133,10 +135,12 @@ function StudioWorkspace({
   const [photoMode, setPhotoMode] = useState(false);
   const [capturing, setCapturing] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [eventsOpen, setEventsOpen] = useState(false);
   const [offlineOpen, setOfflineOpen] = useState(false);
   const [snapshotsOpen, setSnapshotsOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [renaming, setRenaming] = useState(false);
+  const [photoFrame, setPhotoFrame] = useState<PhotoFrameId>('full');
   const [renameError, setRenameError] = useState<string | null>(null);
   const [renamingBusy, setRenamingBusy] = useState(false);
   const [localName, setLocalName] = useState<string | null>(null);
@@ -144,13 +148,13 @@ function StudioWorkspace({
   const world = studio.world;
   const simulation = studio.simulation;
   const inspectedOrganismId = studio.inspection?.organisms[0]?.id ?? null;
-  const goal = useWorldGoal({
-    world,
-    ready: studio.status === 'ready',
-    tick: simulation?.tick ?? null,
-    vegetation: studio.vegetation,
-    organisms: studio.organisms,
-  });
+  const goal = useWorldGoal(
+    world?.goal ?? null,
+    studio.completedGoal,
+    simulation?.tick ?? null,
+    studio.vegetation,
+    studio.organisms,
+  );
   const guide = useWorldGuide({
     worldId: world?.id ?? null,
     ready: studio.status === 'ready',
@@ -212,13 +216,14 @@ function StudioWorkspace({
   const displayName = localName ?? world?.name ?? 'World';
 
   const capturePhoto = useCallback(async () => {
-    const base64 = canvasRef.current?.capturePng() ?? null;
-    if (!base64) {
-      toast.show('The world image could not be captured.');
-      return;
-    }
+    if (capturing) return;
     setCapturing(true);
     try {
+      const base64 = await canvasRef.current?.capturePng(photoFrame);
+      if (!base64) {
+        toast.show('The world image could not be captured.');
+        return;
+      }
       const photo = await saveCapturedPhoto(base64, displayName, Date.now());
       haptics.success();
       toast.show(
@@ -229,7 +234,7 @@ function StudioWorkspace({
     } finally {
       setCapturing(false);
     }
-  }, [displayName, toast]);
+  }, [capturing, displayName, photoFrame, toast]);
 
   // Observation links open Studio with an overlay and, where recorded, the
   // affected tile centered. This is read-only navigation; it does not edit.
@@ -267,14 +272,38 @@ function StudioWorkspace({
   }, [followOrganismId, studio]);
 
   const goBack = useCallback(() => {
-    void studio.flush().finally(() => {
+    const leave = () => {
       if (router.canGoBack()) {
         router.back();
         return;
       }
       router.replace('/worlds');
+    };
+    void studio.flush().then((saved) => {
+      if (saved) {
+        leave();
+      } else {
+        Alert.alert('World could not be saved', 'Leaving discards unsaved changes.', [
+          { text: 'Stay here', style: 'cancel' },
+          { text: 'Leave anyway', style: 'destructive', onPress: leave },
+        ]);
+      }
     });
   }, [router, studio]);
+
+  useFocusEffect(useCallback(() => {
+    const back = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (photoMode) {
+        setPhotoMode(false);
+      } else if (immersive) {
+        setImmersive(false);
+      } else {
+        goBack();
+      }
+      return true;
+    });
+    return () => back.remove();
+  }, [goBack, immersive, photoMode]));
 
   const handleRename = async (value: string) => {
     if (!world) {
@@ -337,6 +366,11 @@ function StudioWorkspace({
       label: 'Offline evolution',
       icon: 'clock',
       onPress: () => setOfflineOpen(true),
+    },
+    {
+      label: 'Recent events',
+      icon: 'list',
+      onPress: () => setEventsOpen(true),
     },
     {
       label: 'Observatory',
@@ -439,6 +473,11 @@ function StudioWorkspace({
       {!chromeHidden && studio.status === 'ready' && goal.view ? (
         <GoalBanner view={goal.view} />
       ) : null}
+      {studio.saveError ? (
+        <View style={styles.simulationError}>
+          <InlineError message={studio.saveError} />
+        </View>
+      ) : null}
       {studio.simulationError ? (
         <View style={styles.simulationError}>
           <InlineError message={studio.simulationError} />
@@ -450,6 +489,7 @@ function StudioWorkspace({
           <>
             <View style={styles.canvasWrap}>
               <TerrainCanvas
+                photoFrame={photoMode ? photoFrame : undefined}
                 grid={studio.grid}
                 renderVersion={studio.renderVersion}
                 tool={plantMode || organismMode ? 'navigate' : tool}
@@ -679,6 +719,8 @@ function StudioWorkspace({
       {photoMode ? (
         <PhotographyChrome
           busy={capturing}
+          frame={photoFrame}
+          onFrameChange={setPhotoFrame}
           onExit={() => setPhotoMode(false)}
           onCapture={() => void capturePhoto()}
         />
@@ -725,6 +767,7 @@ function StudioWorkspace({
       ) : null}
 
       <GoalSummaryDialog summary={goal.summary} onClose={goal.dismissSummary} />
+      <StudioEvents events={studio.events} visible={eventsOpen} onClose={() => setEventsOpen(false)} />
 
       <ActionSheet
         visible={menuOpen}

@@ -1,6 +1,7 @@
 import {
   Canvas,
   Circle,
+  Fill,
   Group,
   ImageFormat,
   Path,
@@ -23,6 +24,7 @@ import {
 } from 'react-native-reanimated';
 
 import { TEMPERATE_FOREST_SIMULATION } from '@/domain/simulation/rules';
+import { photoCrop, type PhotoFrameId } from '@/domain/photography';
 import type { WorldSimulation } from '@/domain/simulation/types';
 import type { BrushSizeId } from '@/domain/terrain/constants';
 import { elevationAt } from '@/domain/terrain/grid';
@@ -80,7 +82,7 @@ export interface TerrainCanvasHandle {
   /** Centers a recorded observation location without changing world state. */
   focusTile: (x: number, y: number) => void;
   /** PNG base64 of the rendered world canvas. Null when Skia cannot capture. */
-  capturePng: () => string | null;
+  capturePng: (frame: PhotoFrameId) => Promise<string | null>;
 }
 
 const BALANCED_QUALITY: RenderQuality = {
@@ -131,6 +133,7 @@ export interface TerrainCanvasProps {
   onSelect: (tile: TileCoordinate | null) => void;
   onPaint: (tile: TileCoordinate) => void;
   canvasRef?: React.Ref<TerrainCanvasHandle>;
+  photoFrame?: PhotoFrameId;
 }
 
 const MIN_PAN_DISTANCE = 3;
@@ -154,6 +157,7 @@ export function TerrainCanvas({
   quality = BALANCED_QUALITY,
   chromeHidden = false,
   reducedMotion = false,
+  photoFrame,
   selected,
   onSelect,
   onPaint,
@@ -490,13 +494,18 @@ export function TerrainCanvas({
           scale: Math.max(1.6, camera.value.scale),
         });
       },
-      capturePng: () => {
+      capturePng: async (frame) => {
         try {
-          const image = skiaCanvas.current?.makeImageSnapshot();
+          const crop = frame === 'full' ? undefined : photoCrop(viewport.width, viewport.height, frame);
+          const image = await skiaCanvas.current?.makeImageSnapshotAsync(crop);
           if (!image) {
             return null;
           }
-          return image.encodeToBase64(ImageFormat.PNG, 100);
+          try {
+            return image.encodeToBase64(ImageFormat.PNG, 100);
+          } finally {
+            image.dispose();
+          }
         } catch {
           return null;
         }
@@ -524,6 +533,9 @@ export function TerrainCanvas({
     [bounds, camera, viewportShared],
   );
 
+  const frame = photoFrame && photoFrame !== 'full' && viewport.width > 0
+    ? photoCrop(viewport.width, viewport.height, photoFrame)
+    : null;
   return (
     <GestureDetector gesture={gesture}>
       <View
@@ -534,6 +546,7 @@ export function TerrainCanvas({
         accessibilityLabel={`Interactive world canvas, ${grid.width} by ${grid.height} tiles. Pinch to zoom, drag to ${editingMode ? 'edit' : 'pan'}.`}
       >
         <Canvas style={styles.fill} ref={skiaCanvas}>
+          <Fill color={colors.surfaceSunken} />
           <Group transform={transform}>
             <Picture picture={terrain.picture} />
             {quality.waterAnimation && waterShimmer ? (
@@ -579,8 +592,7 @@ export function TerrainCanvas({
               />
             ) : null}
           </Group>
-        </Canvas>
-        {simulation && simulatedTime ? (
+          {simulation && simulatedTime ? (
           <LightingLayer
             sunlight={simulation.sunlight}
             phase={simulatedTime.phase}
@@ -595,6 +607,8 @@ export function TerrainCanvas({
             intensity={simulation.rainfallIntensity}
             maxParticles={quality.weatherParticles}
             animate={!reducedMotion && quality.profile !== 'battery'}
+            width={viewport.width}
+            height={viewport.height}
           />
         ) : null}
         {quality.weatherEnabled && simulation && isSnowCondition(simulation.weather) ? (
@@ -603,10 +617,18 @@ export function TerrainCanvas({
             intensity={simulation.environment?.weather.intensity ?? 0.5}
             maxParticles={quality.weatherParticles}
             animate={!reducedMotion && quality.profile !== 'battery'}
+            width={viewport.width}
+            height={viewport.height}
           />
         ) : null}
         {quality.weatherEnabled && simulation?.weather === 'fog' ? (
           <FogLayer intensity={simulation.environment?.weather.intensity ?? 0.5} />
+        ) : null}
+        </Canvas>
+        {frame ? (
+          <View pointerEvents="none" style={[styles.photoFrame, {
+            left: frame.x, top: frame.y, width: frame.width, height: frame.height,
+          }]} />
         ) : null}
       </View>
     </GestureDetector>
@@ -622,4 +644,5 @@ const styles = StyleSheet.create({
   fill: {
     flex: 1,
   },
+  photoFrame: { position: 'absolute', borderWidth: 1, borderColor: colors.textPrimary },
 });

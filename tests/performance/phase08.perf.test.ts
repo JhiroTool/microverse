@@ -128,7 +128,7 @@ describe('phase 08 analytics workload measurements', () => {
       samples: usage.samples,
       speciesRows: usage.speciesRows,
     };
-    console.log(JSON.stringify(report));
+    console.info(JSON.stringify(report));
     expect(Number.isFinite(metricMs)).toBe(true);
     expect(usage.samples).toBe(120);
     database.raw.close();

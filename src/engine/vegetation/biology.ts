@@ -140,6 +140,11 @@ export function stepVegetation(
   // grown within the same biological update.
   const newEntities: VegetationEntity[] = [];
   let livingCount = draft.byTile.size;
+  const startingPopulation = livingCount;
+  const bySpecies = new Map<VegetationEntity['speciesId'], number>();
+  for (const plant of draft.byTile.values()) {
+    bySpecies.set(plant.speciesId, (bySpecies.get(plant.speciesId) ?? 0) + 1);
+  }
   let births = 0;
   let deaths = 0;
   let changed = false;
@@ -206,10 +211,13 @@ export function stepVegetation(
     const waterRatio = requestedWater <= 0 ? 1 : consumedWater / requestedWater;
 
     // Nutrient uptake from the available-nutrient plane.
-    const requestedNutrients = species.nutrientUsePerHour * hours * biomassShare * activity;
+    const nutrientDemand = species.nutrientUsePerHour * hours * biomassShare * activity;
+    const requestedNutrients = nutrientDemand >= 1
+      ? Math.max(0.5, nutrientDemand * (entity.stage === 'mature' || entity.stage === 'aging' ? 0.6 : 0.7))
+      : nutrientDemand;
     const availableNutrients = draft.nutrients[index] ?? 0;
     const consumedNutrients = Math.min(availableNutrients, requestedNutrients);
-    draft.nutrients[index] = Math.max(0, Math.round(availableNutrients - consumedNutrients));
+    draft.nutrients[index] = Math.max(0, availableNutrients - Math.round(consumedNutrients));
     const nutrientRatio = requestedNutrients <= 0 ? 1 : consumedNutrients / requestedNutrients;
 
     // Growth: the minimum factor governs, daylight gates photosynthesis.
@@ -239,8 +247,12 @@ export function stepVegetation(
       suitability.nutrient >= 0.35 &&
       suitability.terrain === 1 &&
       !suitability.flooded;
-    const severe =
-      (suitability.limiting < SEVERE_LIMIT && !(droughtAdapted && dryOnly)) ||
+    // Low light limits growth. Reserve rapid mortality for roots without
+    // water or nutrients, extreme temperatures, and incompatible terrain.
+    const rootStress = suitability.temperature < SEVERE_LIMIT ||
+      (suitability.water < SEVERE_LIMIT && (plane[index] ?? 0) < species.moistureRange.min * 0.65 &&
+        !(droughtAdapted && dryOnly));
+    const severe = rootStress ||
       suitability.flooded ||
       suitability.terrain === 0;
     if (severe) {
@@ -254,7 +266,8 @@ export function stepVegetation(
       entity.health = clamp01(entity.health + 0.025 * hours);
       entity.stressTicks = 0;
     } else {
-      entity.health = clamp01(entity.health - 0.01 * hours);
+      const maintenanceLoss = suitability.water < SEVERE_LIMIT ? 0.004 : 0.0015;
+      entity.health = clamp01(entity.health - maintenanceLoss * hours);
       entity.stressTicks += 1;
     }
 
@@ -262,6 +275,11 @@ export function stepVegetation(
       0,
       entity.reproCooldownTicks - BIOLOGICAL_INTERVAL_TICKS,
     );
+
+    if (entity.stage === 'mature' && entity.health >= 0.45 &&
+        (simulation.tick - entity.birthTick) % (BIOLOGICAL_INTERVAL_TICKS * 6) < BIOLOGICAL_INTERVAL_TICKS) {
+      addOrganicMatter(draft, index, Math.min(12, Math.max(2, entity.biomass * 0.06)));
+    }
 
     const nextStage = stageForGrowth(entity.growth, entity.ageTicks, species);
     if (nextStage !== entity.stage) {
@@ -288,12 +306,19 @@ export function stepVegetation(
       livingCount < maxPopulation &&
       attempts < MAX_REPRODUCTION_ATTEMPTS_PER_UPDATE
     ) {
-      attempts += 1;
       const probability =
         (entity.stage === 'aging'
           ? species.reproduction.probability * 0.4
           : species.reproduction.probability) * (entity.pollinated ? 1.6 : 1);
-      if (nextRandom(draft) < probability) {
+      const speciesShare = (bySpecies.get(entity.speciesId) ?? 0) / Math.max(1, startingPopulation);
+      const competition =
+        bySpecies.size > 1 && startingPopulation >= 24
+          ? speciesShare < 0.12
+            ? 1.35
+            : Math.max(0.12, 1 - Math.max(0, speciesShare - 0.3) * 1.5)
+          : 1;
+      if (nextRandom(draft) < Math.min(1, probability * competition)) {
+        attempts += 1;
         const target = findSeedTarget(draft, entity, grid, simulation);
         const parentIndex = index;
         const waterAvailable =
@@ -368,14 +393,15 @@ export function stepVegetation(
 
   // Leaf litter decays slowly, returning a bounded share as nutrients.
   for (let index = 0; index < draft.organicMatter.length; index += 1) {
-    const matter = draft.organicMatter[index] ?? 0;
+    const matter = state.organicMatter[index] ?? 0;
     if (matter <= 0) {
       continue;
     }
-    const decayed = Math.min(matter, Math.max(1, 0.005 * hours * 255));
-    draft.organicMatter[index] = Math.max(0, Math.round(matter - decayed));
-    addNutrients(draft, index, decayed * 0.3);
-    changed = true;
+    if (simulation.tick % (BIOLOGICAL_INTERVAL_TICKS * 3) === 0 && matter >= 3) {
+      draft.organicMatter[index] = Math.max(0, (draft.organicMatter[index] ?? 0) - 3);
+      addNutrients(draft, index, 1);
+      changed = true;
+    }
   }
 
   refreshVegetationDerived(draft);

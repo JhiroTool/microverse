@@ -15,4 +15,8 @@ module.exports = defineConfig([
       '@typescript-eslint/no-non-null-assertion': 'error',
     },
   },
+  {
+    files: ['tests/performance/**/*.test.ts'],
+    rules: { 'no-console': ['warn', { allow: ['info', 'warn', 'error'] }] },
+  },
 ]);

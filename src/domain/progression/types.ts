@@ -145,7 +145,7 @@ export function calculateElapsedTime(input: ElapsedTimeInput): ElapsedTimeResult
     return none('clock_discrepancy', now);
   }
   const actualElapsedMs = now - checkpoint;
-  if (actualElapsedMs === 0) {
+  if (actualElapsedMs === 0 && remainder < 1) {
     return none('nothing_elapsed', checkpoint);
   }
 

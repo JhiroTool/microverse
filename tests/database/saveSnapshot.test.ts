@@ -9,6 +9,8 @@ import { createEmptyOrganisms } from '@/domain/organisms/types';
 import { applyVegetationCommand } from '@/engine/vegetation/commands';
 import { generateTerrain } from '@/engine/generation/generateTerrain';
 
+import { saveWorldSnapshot } from '@/database/repositories/simulationRepository';
+
 const captured: { sql: string; params: unknown[] }[] = [];
 
 interface FakeDatabase {
@@ -43,8 +45,6 @@ const fakeDatabase: FakeDatabase = {
 vi.mock('@/database/client', () => ({
   getDatabase: async () => fakeDatabase,
 }));
-
-import { saveWorldSnapshot } from '@/database/repositories/simulationRepository';
 
 describe('combined world snapshot', () => {
   beforeEach(() => {

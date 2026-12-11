@@ -13,6 +13,7 @@ import {
   type OrganismState,
 } from '@/domain/organisms/types';
 import { SIMULATION_RULES_VERSION } from '@/domain/simulation/types';
+import { isSupportedRulesVersion } from '@/domain/simulation/rules';
 import {
   SNAPSHOT_SCHEMA_VERSION,
   type SnapshotMetadata,
@@ -464,7 +465,7 @@ export async function restoreSnapshot(
       if (
         snapshot.snapshot_schema_version !== SNAPSHOT_SCHEMA_VERSION ||
         snapshot.world_schema_version > WORLD_SCHEMA_VERSION ||
-        snapshot.simulation_rules_version !== SIMULATION_RULES_VERSION ||
+        !isSupportedRulesVersion(snapshot.simulation_rules_version) ||
         snapshot.vegetation_schema_version !== VEGETATION_SCHEMA_VERSION ||
         snapshot.vegetation_rules_version !== VEGETATION_RULES_VERSION ||
         snapshot.organism_schema_version !== ORGANISM_SCHEMA_VERSION ||
@@ -522,6 +523,8 @@ export async function restoreSnapshot(
            offline_last_summary = NULL,
            updated_at = ?,
            simulation_schema_version = ?, simulation_rules_version = ?,
+           goal_started_tick = CASE WHEN goal_id IS NOT NULL AND goal_status = 'active'
+             THEN ? - MAX(0, simulation_tick - goal_started_tick) ELSE goal_started_tick END,
            simulation_tick = ?, simulation_speed = ?, simulation_status = 'paused',
            simulation_temperature = ?, simulation_humidity = ?, simulation_rainfall = ?,
            simulation_weather = ?, simulation_state = ?, simulation_revision = ?,
@@ -542,7 +545,8 @@ export async function restoreSnapshot(
           updatedAt,
           updatedAt,
           snapshot.simulation_schema_version,
-          snapshot.simulation_rules_version,
+          SIMULATION_RULES_VERSION,
+          snapshot.simulation_tick,
           snapshot.simulation_tick,
           snapshot.simulation_speed,
           snapshot.simulation_temperature,
@@ -634,7 +638,7 @@ export async function copySnapshotToWorld(
       }
       if (
         snapshot.snapshot_schema_version !== SNAPSHOT_SCHEMA_VERSION ||
-        snapshot.simulation_rules_version !== SIMULATION_RULES_VERSION ||
+        !isSupportedRulesVersion(snapshot.simulation_rules_version) ||
         snapshot.vegetation_schema_version !== VEGETATION_SCHEMA_VERSION ||
         snapshot.vegetation_rules_version !== VEGETATION_RULES_VERSION ||
         snapshot.organism_schema_version !== ORGANISM_SCHEMA_VERSION ||
@@ -686,7 +690,7 @@ export async function copySnapshotToWorld(
           snapshot.preview,
           1,
           snapshot.simulation_schema_version,
-          snapshot.simulation_rules_version,
+          SIMULATION_RULES_VERSION,
           snapshot.simulation_tick,
           snapshot.simulation_speed,
           snapshot.simulation_temperature,
@@ -860,7 +864,7 @@ export async function copySnapshotAsExperimentBaseline(
       }
       if (
         source.snapshot_schema_version !== SNAPSHOT_SCHEMA_VERSION ||
-        source.simulation_rules_version !== SIMULATION_RULES_VERSION ||
+        !isSupportedRulesVersion(source.simulation_rules_version) ||
         source.vegetation_schema_version !== VEGETATION_SCHEMA_VERSION ||
         source.vegetation_rules_version !== VEGETATION_RULES_VERSION ||
         source.organism_schema_version !== ORGANISM_SCHEMA_VERSION ||

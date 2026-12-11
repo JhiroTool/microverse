@@ -1,11 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('@/database/client', () => ({
-  getDatabase: async () => {
-    throw new Error('No database in performance test.');
-  },
-}));
-
 import { getBiome } from '@/domain/biomes';
 import { TICKS_PER_DAY } from '@/domain/simulation/constants';
 import { getSimulationRules } from '@/domain/simulation/rules';
@@ -17,6 +11,12 @@ import { createSimulationBuffers } from '@/engine/simulation/step';
 import { createInitialVegetation } from '@/engine/vegetation/initialize';
 import { processCatchUp } from '@/engine/offline/catchUp';
 import { buildWorldArchive, decodeWorldArchive } from '@/services/worldArchiveService';
+
+vi.mock('@/database/client', () => ({
+  getDatabase: async () => {
+    throw new Error('No database in performance test.');
+  },
+}));
 
 const SIZE = 64;
 const TICKS = TICKS_PER_DAY * 30;
@@ -114,7 +114,7 @@ describe('phase 12 workload measurements', () => {
     expect(imported.vegetation.stats.living).toBe(result.vegetation.stats.living);
     expect(imported.organisms.stats.living).toBe(result.organisms.stats.living);
 
-    console.log(
+    console.info(
       JSON.stringify({
         world: `${SIZE}x${SIZE}`,
         simulatedDays: 30,

@@ -1,6 +1,7 @@
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/primitives/Text';
+import { PHOTO_FRAMES, type PhotoFrameId } from '@/domain/photography';
 import { colors, radius, spacing } from '@/theme';
 
 /**
@@ -58,10 +59,14 @@ export function ImmersiveChrome({
 
 export function PhotographyChrome({
   busy,
+  frame,
+  onFrameChange,
   onExit,
   onCapture,
 }: {
   busy: boolean;
+  frame: PhotoFrameId;
+  onFrameChange: (frame: PhotoFrameId) => void;
   onExit: () => void;
   onCapture: () => void;
 }) {
@@ -71,9 +76,6 @@ export function PhotographyChrome({
         <View style={styles.plate}>
           <AppText variant="caption" tone={colors.textPrimary}>
             Photography
-          </AppText>
-          <AppText variant="caption" tone={colors.textSecondary}>
-            Current view · PNG
           </AppText>
         </View>
         <Pressable
@@ -88,6 +90,14 @@ export function PhotographyChrome({
         </Pressable>
       </View>
       <View style={styles.captureRow} pointerEvents="box-none">
+        <View style={styles.frameRow}>
+          {PHOTO_FRAMES.map(({ id, label }) => (
+            <Pressable key={id} accessibilityRole="button" accessibilityState={{ selected: frame === id, disabled: busy }}
+              disabled={busy} onPress={() => onFrameChange(id)} style={[styles.frameOption, frame === id && styles.selectedFrame]}>
+              <AppText variant="caption" tone={colors.textPrimary}>{label}</AppText>
+            </Pressable>
+          ))}
+        </View>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Capture photo"
@@ -108,9 +118,6 @@ export function PhotographyChrome({
             </AppText>
           )}
         </Pressable>
-        <AppText variant="caption" tone={colors.textSecondary} style={styles.captureHint}>
-          The photo contains the rendered world only. Save or share it with your device.
-        </AppText>
       </View>
     </View>
   );
@@ -174,8 +181,8 @@ const styles = StyleSheet.create({
   captureBusy: {
     backgroundColor: colors.accentPressed,
   },
-  captureHint: {
-    maxWidth: 280,
-    textAlign: 'center',
-  },
+  frameRow: { flexDirection: 'row', gap: spacing.xs },
+  frameOption: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.md,
+    borderRadius: radius.sm, backgroundColor: colors.overlay },
+  selectedFrame: { borderWidth: 1, borderColor: colors.accent },
 });

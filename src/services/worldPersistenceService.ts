@@ -4,8 +4,10 @@ import type { WorldSimulation } from '@/domain/simulation/types';
 import type { VegetationState } from '@/domain/vegetation/types';
 import type { OrganismState } from '@/domain/organisms/types';
 import type { TerrainGrid } from '@/domain/terrain/types';
+import { cloneTerrainGrid } from '@/domain/terrain/grid';
 import type { World } from '@/domain/world/types';
 import type { WorldProgressionState } from '@/domain/progression/types';
+import type { WorldGoalState } from '@/domain/challenges/types';
 import { buildPreviewCells, serializePreview } from '@/engine/generation/preview';
 
 /**
@@ -26,7 +28,7 @@ export interface AutosaveCallbacks {
   onStatus: (status: SaveStatus) => void;
   onError?: (error: unknown) => void;
   /** `simulationTick` is the tick that was actually committed. */
-  onSaved?: (savedAt: number, simulationTick: number) => void;
+  onSaved?: (savedAt: number, simulationTick: number, goal?: WorldGoalState) => void;
 }
 
 export interface WorldAutosave {
@@ -50,6 +52,7 @@ export interface WorldAutosaveOptions {
   getVegetation: () => VegetationState;
   getOrganisms: () => OrganismState;
   getProgression?: () => WorldProgressionState;
+  getGoal?: () => WorldGoalState;
   callbacks: AutosaveCallbacks;
   debounceMs?: number;
 }
@@ -95,28 +98,32 @@ export function createWorldAutosave(options: WorldAutosaveOptions): WorldAutosav
       const simulation = getSimulation();
       const vegetation = getVegetation();
       const organisms = getOrganisms();
+      const goal = options.getGoal?.();
+      const savedGrid = cloneTerrainGrid(grid);
       const progression = getProgression?.() ?? {
         ...world.progression,
         accountedThrough: world.progression.accountedThrough ?? savedAt,
       };
       const applied = await saveWorldSnapshot({
         worldId: world.id,
-        grid,
+        grid: savedGrid,
         terrainRevision: writeTerrainRevision,
         simulation,
         vegetation,
         organisms,
         updatedAt: savedAt,
-        preview: serializePreview(buildPreviewCells(grid)),
+        preview: serializePreview(buildPreviewCells(savedGrid)),
         previewRevision: writePreviewRevision,
         progression: {
           ...progression,
           accountedThrough: savedAt,
         },
+        goal,
       });
-      if (applied) {
-        callbacks.onSaved?.(savedAt, simulation.tick);
+      if (!applied) {
+        throw new Error('A newer save exists for this world. Reopen the world to load it.');
       }
+      callbacks.onSaved?.(savedAt, simulation.tick, goal);
       setStatus(pending ? 'unsaved' : 'saved');
     } catch (error) {
       // Keep the change pending so the next request or flush retries it.
@@ -131,7 +138,7 @@ export function createWorldAutosave(options: WorldAutosaveOptions): WorldAutosav
     if (disposed) {
       return !pending;
     }
-    if (inflight) {
+    while (inflight) {
       await inflight;
     }
     // One pass per pending batch. A failed write keeps `pending` for a later

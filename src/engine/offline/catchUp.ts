@@ -33,6 +33,7 @@ export interface CatchUpInput {
   shouldCancel?: () => boolean;
   onProgress?: (progress: CatchUpProgress) => void;
   onCheckpoint?: (state: CatchUpResult) => Promise<void> | void;
+  onTick?: (simulation: WorldSimulation, vegetation: VegetationState, organisms: OrganismState) => void;
   /** Called at each six-hour analytics boundary, after biology for that tick. */
   onSampleBoundary?: (state: {
     grid: TerrainGrid;
@@ -290,6 +291,7 @@ export async function processCatchUp(input: CatchUpInput): Promise<CatchUpResult
             vegetation = ecological.vegetation;
           }
         }
+        input.onTick?.(next, vegetation, organisms);
         if (next.tick % ANALYTICS_SAMPLE_INTERVAL_TICKS === 0) {
           input.onSampleBoundary?.({ grid, simulation: next, vegetation, organisms });
         }

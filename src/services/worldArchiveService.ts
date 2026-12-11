@@ -34,7 +34,7 @@ import { defaultGoalState } from '@/domain/challenges/types';
 import {
   WORLD_SCHEMA_VERSION, type World, type WorldConfig } from '@/domain/world/types';
 import { defaultProgressionState } from '@/domain/progression/types';
-import { getSimulationRules } from '@/domain/simulation/rules';
+import { getSimulationRules, isSupportedRulesVersion } from '@/domain/simulation/rules';
 import { loadWorldOrganisms } from '@/database/repositories/organismRepository';
 import { loadWorldTerrain } from '@/database/repositories/terrainRepository';
 import { loadWorldSimulation, saveWorldSnapshot } from '@/database/repositories/simulationRepository';
@@ -420,7 +420,7 @@ function validatePayload(document: WorldArchiveDocument): ValidatedWorld {
     integer(schemaVersions.simulation) !== SIMULATION_SCHEMA_VERSION ||
     integer(schemaVersions.vegetation) !== VEGETATION_SCHEMA_VERSION ||
     integer(schemaVersions.organism) !== ORGANISM_SCHEMA_VERSION ||
-    integer(rulesVersions.simulation) !== SIMULATION_RULES_VERSION ||
+    !isSupportedRulesVersion(rulesVersions.simulation) ||
     integer(rulesVersions.vegetation) !== VEGETATION_RULES_VERSION ||
     integer(rulesVersions.organism) !== ORGANISM_RULES_VERSION
   ) {
@@ -477,10 +477,14 @@ function validatePayload(document: WorldArchiveDocument): ValidatedWorld {
   if (!simulationRecord) {
     throw new ArchiveError('invalid', 'The archive has no simulation state.');
   }
-  const simulation = simulationRecord as unknown as WorldSimulation;
-  if (!simulation.biomeId) {
-    simulation.biomeId = config.biomeId;
+  if (simulationRecord.rulesVersion !== rulesVersions.simulation) {
+    throw new ArchiveError('invalid', 'The simulation rules do not match the archive manifest.');
   }
+  const simulation: WorldSimulation = {
+    ...(simulationRecord as unknown as WorldSimulation),
+    biomeId: config.biomeId,
+    rulesVersion: SIMULATION_RULES_VERSION,
+  };
   let simulationIssue: string | null;
   try {
     // Climate limits are biome-specific. Validating a desert archive with

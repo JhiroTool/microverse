@@ -13,7 +13,7 @@ import { decodeOrganisms, encodeOrganisms } from '@/engine/organisms/codec';
 import { decodeVegetation, encodeVegetation } from '@/engine/vegetation/codec';
 import { validateVegetation } from '@/domain/vegetation/validation';
 import { validateOrganisms } from '@/domain/organisms/validation';
-import { getSimulationRules } from '@/domain/simulation/rules';
+import { getSimulationRules, isSupportedRulesVersion } from '@/domain/simulation/rules';
 import { validateSimulation } from '@/domain/simulation/validation';
 import { decodeBase64, encodeBase64 } from '@/utils/base64';
 
@@ -132,11 +132,17 @@ export function decodeExperimentState(
   if (!organisms || validateOrganisms(organisms) !== null) {
     throw new ExperimentStateError('This scenario organisms are invalid.');
   }
-  const simulation = document.simulation as WorldSimulation;
+  const storedSimulation = document.simulation as WorldSimulation | null;
+  if (!storedSimulation || !isSupportedRulesVersion(storedSimulation.rulesVersion)) {
+    throw new ExperimentStateError('This scenario uses unsupported simulation rules.');
+  }
+  const simulation = { ...storedSimulation };
   if (!simulation || typeof simulation !== 'object') {
     throw new ExperimentStateError('This scenario has no simulation state.');
   }
-  const issue = validateSimulation(simulation, getSimulationRules(rulesBiomeId));
+  const rules = getSimulationRules(rulesBiomeId);
+  simulation.rulesVersion = rules.version;
+  const issue = validateSimulation(simulation, rules);
   if (issue) {
     throw new ExperimentStateError(issue);
   }

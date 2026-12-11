@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { requireValue } from '../helpers/requireValue';
 
 import { toSimulationColumns, mapSimulationRow } from '@/database/mappers/simulationMapper';
 import { getSimulationRules } from '@/domain/simulation/rules';
@@ -43,7 +44,7 @@ describe('simulation row mapping', () => {
     expect(mapped.loadState).toBe('ok');
     expect(mapped.schemaVersion).toBe(1);
     expect(mapped.simulation).not.toBeNull();
-    const loaded = mapped.simulation!;
+    const loaded = requireValue(mapped.simulation);
 
     expect(loaded.tick).toBe(simulation.tick);
     expect(loaded.rulesVersion).toBe(simulation.rulesVersion);
@@ -123,7 +124,7 @@ describe('simulation row mapping', () => {
   it('does not share control objects between a simulation and its serialized row', () => {
     const { simulation } = steppedSimulation();
     const columns = toSimulationColumns(simulation);
-    const loaded = mapSimulationRow(columns).simulation!;
+    const loaded = requireValue(mapSimulationRow(columns).simulation);
 
     loaded.controls.baselineTemperature = 40;
     expect(simulation.controls.baselineTemperature).not.toBe(40);

@@ -188,7 +188,7 @@ export function mapWorldRow(row: WorldRow): World | null {
         ? {
             goalId: row.goal_id,
             status: row.goal_status,
-            startedTick: isNonNegativeInteger(row.goal_started_tick)
+            startedTick: typeof row.goal_started_tick === 'number' && Number.isSafeInteger(row.goal_started_tick)
               ? row.goal_started_tick
               : 0,
             stars: isFiniteInteger(row.goal_stars) && row.goal_stars >= 0 && row.goal_stars <= 3

@@ -1,5 +1,4 @@
-import { getSpecies as getVegetationSpecies } from '@/domain/vegetation/species';
-import { isReproductiveStage } from '@/domain/vegetation/lifecycle';
+import { getSpecies as getVegetationSpecies, producesNectar } from '@/domain/vegetation/species';
 import type { VegetationState } from '@/domain/vegetation/types';
 import type { WorldSimulation } from '@/domain/simulation/types';
 import type { TerrainGrid } from '@/domain/terrain/types';
@@ -54,40 +53,21 @@ function hasFood(
   const plant = vegetation.byTile.get(index);
   const livingPlant = plant && !plant.dead ? plant : null;
 
-  if (
-    species.foods.vegetation.length > 0 &&
-    (!livingPlant ||
-      !species.foods.vegetation.includes(livingPlant.speciesId) ||
-      !getVegetationSpecies(livingPlant.speciesId))
-  ) {
-    return false;
-  }
-  if (species.foods.nectar) {
-    if (!livingPlant || !isReproductiveStage(livingPlant.stage)) {
-      return false;
+  const definition = livingPlant && getVegetationSpecies(livingPlant.speciesId);
+  if (livingPlant && definition) {
+    if (species.foods.vegetation.includes(livingPlant.speciesId) ||
+        (species.foods.nectar && producesNectar(definition) && livingPlant.growth >= definition.matureGrowth * 0.8) ||
+        (species.foods.aquaticFood && definition.aquatic) ||
+        (species.foods.organic && livingPlant.stage === 'mature')) {
+      return true;
     }
   }
-  if (species.foods.organic && (vegetation.organicMatter[index] ?? 0) <= 0.1) {
-    if (!livingPlant || !getVegetationSpecies(livingPlant.speciesId)) {
-      return false;
-    }
-  }
-  if (species.foods.aquaticFood && (organisms.aquaticFood[index] ?? 0) <= 0) {
-    return false;
-  }
-  if (species.foods.prey.length > 0) {
-    const prey = organisms.entities.some(
-      (entity) =>
-        !entity.dead &&
-        entity.x === x &&
-        entity.y === y &&
-        species.foods.prey.includes(entity.speciesId),
-    );
-    if (!prey) {
-      return false;
-    }
-  }
-  return true;
+  return (species.foods.organic && (vegetation.organicMatter[index] ?? 0) > 0) ||
+    (species.foods.aquaticFood && (organisms.aquaticFood[index] ?? 0) > 0) ||
+    (species.foods.prey.length > 0 && organisms.entities.some((entity) =>
+      !entity.dead && species.foods.prey.includes(entity.speciesId) &&
+      Math.max(Math.abs(entity.x - x), Math.abs(entity.y - y)) <= species.searchRadius,
+    ));
 }
 
 export function createInitialOrganisms(

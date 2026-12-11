@@ -1,9 +1,9 @@
-import { getSimulationRules } from '@/domain/simulation/rules';
+import { getSimulationRules, isSupportedRulesVersion } from '@/domain/simulation/rules';
 import {
   SIMULATION_SCHEMA_VERSION,
   type WorldSimulation,
 } from '@/domain/simulation/types';
-import { isStoredSimulationControls, validateSimulation } from '@/domain/simulation/validation';
+import { isStoredSimulationControls, isSupportedSpeed, validateSimulation } from '@/domain/simulation/validation';
 import type { SimulationLoadState } from '@/domain/world/types';
 import { isWeatherCondition, type EnvironmentState } from '@/domain/environment/types';
 
@@ -95,7 +95,7 @@ export function mapSimulationRow(row: SimulationRow): MappedSimulation {
   } catch {
     return { schemaVersion, simulation: null, loadState: 'unsupported' };
   }
-  if (row.simulation_rules_version !== rules.version) {
+  if (!isSupportedRulesVersion(row.simulation_rules_version)) {
     return { schemaVersion, simulation: null, loadState: 'unsupported' };
   }
 
@@ -115,7 +115,7 @@ export function mapSimulationRow(row: SimulationRow): MappedSimulation {
   }
   if (
     !isNonNegativeInteger(row.simulation_tick) ||
-    !(row.simulation_speed === 1 || row.simulation_speed === 2 || row.simulation_speed === 5 || row.simulation_speed === 10) ||
+    !isSupportedSpeed(row.simulation_speed) ||
     !(row.simulation_status === 'running' || row.simulation_status === 'paused') ||
     !isFiniteNumber(row.simulation_temperature) ||
     !isFiniteNumber(row.simulation_humidity) ||
@@ -133,7 +133,7 @@ export function mapSimulationRow(row: SimulationRow): MappedSimulation {
 
   const simulation: WorldSimulation = {
     schemaVersion,
-    rulesVersion: row.simulation_rules_version,
+    rulesVersion: rules.version,
     biomeId: undefined,
     tick: row.simulation_tick,
     speed: row.simulation_speed,

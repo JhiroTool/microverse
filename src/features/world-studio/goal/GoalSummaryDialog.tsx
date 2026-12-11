@@ -30,7 +30,7 @@ export function GoalSummaryDialog({
         <AppText variant="heading" tone={won ? colors.accent : colors.danger}>
           {'★'.repeat(summary.stars) + '☆'.repeat(Math.max(0, 3 - summary.stars))}
         </AppText>
-        <AppText variant="secondary">{summary.detail}</AppText>
+        {summary.detail ? <AppText variant="secondary">{summary.detail}</AppText> : null}
         <AppText variant="caption" tone={colors.textSecondary}>
           {won
             ? 'The world keeps running. Only the goal is finished.'

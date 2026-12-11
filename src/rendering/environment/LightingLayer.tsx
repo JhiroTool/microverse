@@ -1,4 +1,4 @@
-import { StyleSheet, View } from 'react-native';
+import { Fill } from '@shopify/react-native-skia';
 
 import type { DaylightPhase } from '@/domain/simulation/types';
 
@@ -19,25 +19,5 @@ export function LightingLayer({
   seasonId?: string | null;
 }) {
   const tint = lightingFor(sunlight, phase, seasonId);
-  return (
-    <View
-      pointerEvents="none"
-      accessible={false}
-      importantForAccessibility="no-hide-descendants"
-      style={[
-        styles.fill,
-        { backgroundColor: tint.color, opacity: tint.opacity },
-      ]}
-    />
-  );
+  return <Fill color={tint.color} opacity={tint.opacity} />;
 }
-
-const styles = StyleSheet.create({
-  fill: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-  },
-});

@@ -48,7 +48,8 @@ Balance and Rich Ground were therefore unwinnable. They now use a 3-day
 deadline with targets that the measurements support (2 predators + 8 prey,
 3 plant species). Green Again and Deep Roots were already winnable with care.
 
-- [ ] Fix the underlying collapse: one plant species takes over and animals die out even with water. This is an engine balance change and needs a rules version bump.
+- [x] Improve survival with rules 2, including plant maintenance, nutrient cycling, and better access to food. The watered reference worlds retain animals through day 20.
+- [x] Tune longer-term plant diversity and predator survival across more seeds (competition/attempts balancing, prey-supported predator carrying capacity, and hunting/movement tuning); real-play tuning still open.
 
 ## Verification before we call it done
 
@@ -67,6 +68,6 @@ deadline with targets that the measurements support (2 predators + 8 prey,
 
 ## Later (not now)
 
-- [ ] Event feed in the studio: first birth, first death, first rain, extinction.
-- [ ] Faster watch speed for long observations.
-- [ ] Photo framing options.
+- [x] Recent weather, births, deaths, and local extinctions in the Studio.
+- [x] Faster watch speed for long observations (`25×`).
+- [x] Full view, square, and landscape photography with lighting and weather.

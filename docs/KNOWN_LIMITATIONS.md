@@ -20,16 +20,17 @@ tested on a physical Android device in this environment.
 - Active environmental events are capped.
 - Archives are limited to 48 MB of JSON. A library larger than that is refused;
   export the largest worlds separately.
-- Archive compatibility covers the current format (versions 1–2) and the current
-  schema/rules versions. Older rules versions are rejected, not reinterpreted.
+- World archives and snapshots made with simulation rules 1 can be opened under
+  rules 2. Their saved state carries forward and subsequent ticks use rules 2.
+  Experiments created with rules 1 need a new run setup for comparisons under rules 2.
 
 ## Rendering and presentation
 
 - The renderer is 2D isometric. Camera tilt and rotation are not supported.
 - Plants do not sway. Animals use sprite movement, not skeletal animation.
 - Water uses a depth and sheen treatment, not a fluid simulation.
-- Photography captures the visible canvas only. It does not include the lighting
-  tint or rain overlay, and offers one framing (no square or landscape crop).
+- Photography captures the visible canvas with its lighting and weather. Full view,
+  square, and landscape PNG frames share the same camera view.
 - Captured photos are staged in app cache; there is no in-app photo gallery.
 - There are no interface sounds. Ambience has three layers only.
 - On low-end devices, large worlds at high speed can fall behind. The scheduler
@@ -62,6 +63,8 @@ tested on a physical Android device in this environment.
 - Restoring a snapshot keeps the current goal and its result; it does not
   rewind the goal clock.
 - Guide state is stored in app settings, so clearing app data removes it.
+- Recent events in the Studio cover the open session. Offline evolution has its
+  own summary and Observatory reports.
 - The guide, goal banner and result dialog were tested in code only. Their
   layout, the 2.6 second auto-hide and the haptics were not seen on a device.
 
@@ -82,19 +85,15 @@ tested on a physical Android device in this environment.
 
 ## Ecology observations
 
-- Without water care, every measured temperate world loses all plants and
-  animals by simulated day 5–10, and plant health collapses on day 1–2. This is
-  a legitimate simulation outcome under the current balance, not a
-  state-validation failure. The player can keep a world alive with the rain
-  controls.
-- With rain care, plants recover and grow (230 plants on day 20 at 24 × 24,
-  958 at 64 × 64), but plant species fall to one by day 4–5 and all animals die
-  by day 7–9. One species takes over and the food web collapses. This is the
-  largest open balance issue.
+- The measured temperate worlds can still go extinct without water care.
+- Under rules 2, the watered 24 × 24 and 64 × 64 reference worlds retain
+  multiple plant species at day 7 and animals at day 20. Some worlds still
+  become a monoculture later, and predator survival varies by seed and size.
+  These findings come from the scripted catch-up workload and seed runs.
 
 ## Deferred enhancements
 
-- Photo framing options, photo gallery and richer capture overlays.
+- Photo gallery and additional capture overlays.
 - Foliage sway and more animal animation.
 - Interface sounds and spatial audio.
 - Level-of-detail rendering for very large future world sizes.

@@ -145,6 +145,8 @@ function explainVegetation(
   health: number,
   reasons: readonly VegetationStressReason[],
   reproductionEligible: boolean,
+  moisture: number,
+  minimumMoisture: number,
 ): string {
   if (dead) {
     return `${speciesName} has died. Its remaining biomass is decomposing and will slowly return nutrients to this tile.`;
@@ -153,9 +155,11 @@ function explainVegetation(
     const primary = reasons[0];
     switch (primary) {
       case 'water':
-        return `${speciesName} is growing slowly because this tile's soil moisture is below its preferred range.`;
+        return moisture < minimumMoisture
+          ? `${speciesName} is drying out. Start rain or use the water brush nearby to moisten the soil.`
+          : `${speciesName} is struggling with this tile's water level. Check its preferred habitat in the Catalog.`;
       case 'flooding':
-        return `${speciesName} is under stress because surface water is covering this terrestrial plant.`;
+        return `${speciesName} is flooded. Stop manual rain or drain the tile with the terrain tools.`;
       case 'heat':
         return `${speciesName} is under heat stress; the current temperature is above its tolerance.`;
       case 'cold':
@@ -208,12 +212,12 @@ function explainOrganism(
       return `${speciesName} is feeding on an available resource to reduce hunger.`;
     case 'searching_food':
       return hungerPercent >= 50
-        ? `${speciesName} is searching for food because its hunger is rising.`
+        ? `${speciesName} is hungry. Check its diet in the Catalog and add suitable food or prey nearby.`
         : `${speciesName} is searching for food to maintain its energy reserves.`;
     case 'moving_to_food':
       return `${speciesName} is moving toward a known nearby food source.`;
     case 'searching_water':
-      return `${speciesName} is searching for water because its hydration is low.`;
+      return `${speciesName} needs water. Add a shallow water tile near compatible habitat.`;
     case 'moving_to_habitat':
       return habitatCompatible
         ? `${speciesName} is moving toward a more suitable part of its habitat.`
@@ -291,6 +295,8 @@ export function describeTile(
         entity.health,
         suitability?.reasons ?? [],
         isReproductiveStage(entity.stage),
+        moisture,
+        species.preferredMoisture.min,
       ),
     };
   }

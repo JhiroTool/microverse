@@ -7,7 +7,7 @@ import type {
   RelationshipActivity,
 } from '@/domain/observations/types';
 import { ORGANISM_SPECIES_LIST } from '@/domain/organisms/species';
-import { SPECIES_LIST } from '@/domain/vegetation/species';
+import { producesNectar, SPECIES_LIST } from '@/domain/vegetation/species';
 
 /** Deterministic food web derived from the same species definitions the engine uses. */
 
@@ -135,9 +135,10 @@ export function buildFoodWeb(
     add('resource:nutrients', plantId, 'provides', 'nutrients');
     if (definition.aquatic) {
       add('resource:water', plantId, 'habitat', 'aquatic habitat');
+      add(plantId, 'resource:aquaticFood', 'produces', 'aquatic food');
     }
     add(plantId, 'resource:organic', 'produces', 'litter');
-    if (definition.id === 'wildflower' || definition.id === 'shrub') {
+    if (producesNectar(definition)) {
       add(plantId, 'resource:nectar', 'produces', 'nectar');
     }
   }
@@ -151,10 +152,10 @@ export function buildFoodWeb(
     }
     if (definition.foods.nectar) {
       add('resource:nectar', organismId, 'consumes', 'nectar');
-      for (const flower of ['wildflower', 'shrub'] as const) {
+      for (const flower of SPECIES_LIST.filter(producesNectar)) {
         add(
           `organism:${definition.id}`,
-          `plant:${flower}`,
+          `plant:${flower.id}`,
           'pollinates',
           'pollination visits',
         );

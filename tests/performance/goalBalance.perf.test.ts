@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { getBiome } from '@/domain/biomes';
+import { getBiome, type BiomeId } from '@/domain/biomes';
 import { getOrganismSpecies } from '@/domain/organisms/species';
 import type { OrganismState } from '@/domain/organisms/types';
 import { BIOLOGICAL_INTERVAL_TICKS, type VegetationState } from '@/domain/vegetation/types';
@@ -22,8 +22,8 @@ import { stepVegetation } from '@/engine/vegetation/biology';
  *
  * Measures how a default world decays over 20 simulated days, with and without
  * water care, so the goal targets in `src/domain/challenges/goals.ts` are
- * chosen from evidence. Like the other performance tests this prints timings;
- * it does not pass or fail on population counts.
+ * chosen from evidence. The seeded cases also guard against an early return
+ * to total extinction or monoculture in the cared-for temperate worlds.
  */
 const DAYS = 20;
 const CHECKPOINT_DAYS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 20];
@@ -65,8 +65,7 @@ function counts(vegetation: VegetationState, organisms: OrganismState) {
   };
 }
 
-function run(size: number, seed: number, careFor = false) {
-  const biomeId = 'temperate_forest' as const;
+function run(size: number, seed: number, careFor = false, biomeId: BiomeId = 'temperate_forest') {
   const profile = getBiome(biomeId).environment;
   const generated = generateTerrain({
     seed,
@@ -108,7 +107,7 @@ function run(size: number, seed: number, careFor = false) {
   let current: WorldSimulation = simulation;
   let plants = seeded.vegetation;
   let animals = seeded.organisms;
-  const timeline: Record<string, unknown> = { start: counts(plants, animals) };
+  const timeline: Record<string, ReturnType<typeof counts>> = { start: counts(plants, animals) };
 
   const total = TICKS_PER_DAY * DAYS;
   for (let tick = 1; tick <= total; tick += 1) {
@@ -151,7 +150,29 @@ describe('goal balance workload', () => {
       small24Cared: run(24, 424242, true),
       large64Cared: run(64, 424242, true),
     };
-    console.log(JSON.stringify(results));
-    expect(results.small24).toBeTruthy();
+    console.info(JSON.stringify(Object.fromEntries(Object.entries(results).map(([name, timeline]) => [
+      name, { day3: timeline.day3, day7: timeline.day7, day15: timeline.day15, day20: timeline.day20 },
+    ]))));
+    expect(results.small24Cared.day7?.species).toBeGreaterThan(1);
+    expect(results.large64Cared.day7?.species).toBeGreaterThan(1);
+    expect(results.small24Cared.day20?.animals).toBeGreaterThan(0);
+    expect(results.large64Cared.day20?.animals).toBeGreaterThan(0);
+  }, 180_000);
+
+  it('compares care across additional seeds and biomes', () => {
+    const cases: [BiomeId, number][] = [
+      ['temperate_forest', 1001],
+      ['temperate_forest', 9001],
+      ['wetland', 1001],
+      ['tropical_island', 9001],
+      ['desert', 1001],
+      ['frozen_tundra', 9001],
+    ];
+    const results = cases.map(([biome, seed]) => {
+      const timeline = run(24, seed, true, biome);
+      return { biome, seed, day7: timeline.day7, day20: timeline.day20 };
+    });
+    console.info(JSON.stringify(results));
+    expect(results.every(({ day7, day20 }) => day7 && day20)).toBe(true);
   }, 180_000);
 });

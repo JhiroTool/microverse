@@ -1,11 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('@/database/client', () => ({
-  getDatabase: async () => {
-    throw new Error('Database is not used by archive validation tests.');
-  },
-}));
-
 import { createEmptyOrganisms } from '@/domain/organisms/types';
 import { getSimulationRules } from '@/domain/simulation/rules';
 import { createInitialSimulation } from '@/engine/simulation/initialize';
@@ -16,6 +10,12 @@ import {
   buildWorldArchive,
   decodeWorldArchive,
 } from '@/services/worldArchiveService';
+
+vi.mock('@/database/client', () => ({
+  getDatabase: async () => {
+    throw new Error('Database is not used by archive validation tests.');
+  },
+}));
 
 const SIZE = 24;
 

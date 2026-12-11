@@ -1,157 +1,55 @@
+import { Fill, Group, Line, RoundedRect, vec } from '@shopify/react-native-skia';
 import { useEffect } from 'react';
-import { StyleSheet, View } from 'react-native';
-import Animated, {
-  Easing,
-  cancelAnimation,
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withRepeat,
-  withTiming,
-} from 'react-native-reanimated';
-
-/**
- * Restrained rainfall veil.
- *
- * A fixed, deterministic set of streaks (no particle allocation, no random
- * numbers) sliding through a clipped layer. Intensity comes from the
- * simulation; the visuals never decide whether it rains, and they stop
- * completely when rain stops. Reduced-motion users get the same veil without
- * movement.
- */
+import { Easing, cancelAnimation, useDerivedValue, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 
 const STREAKS = Array.from({ length: 46 }, (_, index) => ({
-  left: (index * 37 + 11) % 100,
-  top: (index * 53 + 7) % 100,
+  x: ((index * 37 + 11) % 100) / 100,
+  y: ((index * 53 + 7) % 100) / 100,
   height: 10 + (index % 3) * 7,
 }));
 
-const CYCLE_PX = 48;
-
-export function RainLayer({
-  intensity,
-  kind = 'rain',
-  maxParticles = 34,
-  animate = true,
-}: {
+export function RainLayer({ intensity, kind = 'rain', maxParticles, animate, width, height }: {
   intensity: number;
   kind?: 'rain' | 'snow';
-  /** Bounded by the active graphics profile. */
-  maxParticles?: number;
-  /** False in reduced-motion mode or Battery saver. */
-  animate?: boolean;
+  maxParticles: number;
+  animate: boolean;
+  width: number;
+  height: number;
 }) {
+  const offset = useSharedValue(0);
   const systemReducedMotion = useReducedMotion();
-  const reducedMotion = systemReducedMotion || !animate;
-  const progress = useSharedValue(0);
-
+  const transform = useDerivedValue(() => [{ translateY: offset.value }]);
   useEffect(() => {
-    if (reducedMotion) {
-      progress.value = 0;
-      return undefined;
+    offset.set(0);
+    if (animate && !systemReducedMotion) {
+      offset.set(withRepeat(withTiming(48, { duration: 1100, easing: Easing.linear }), -1, false));
     }
-    progress.value = withRepeat(
-      withTiming(1, { duration: 1100, easing: Easing.linear }),
-      -1,
-      false,
-    );
-    return () => {
-      cancelAnimation(progress);
-    };
-  }, [progress, reducedMotion]);
-
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: progress.value * CYCLE_PX }],
-  }));
+    return () => cancelAnimation(offset);
+  }, [animate, offset, systemReducedMotion]);
 
   const visible = Math.max(0, Math.min(1, intensity));
   const limit = Math.max(4, Math.min(STREAKS.length, Math.round(maxParticles)));
   const count = Math.round(limit * (0.3 + 0.7 * visible));
-
+  const snow = kind === 'snow';
   return (
-    <View
-      pointerEvents="none"
-      accessible={false}
-      importantForAccessibility="no-hide-descendants"
-      style={styles.veil}
-    >
-      <View
-        style={[
-          styles.tint,
-          kind === 'snow' ? styles.snowTint : null,
-          { opacity: 0.1 + 0.16 * visible },
-        ]}
-      />
-      <Animated.View
-        style={[styles.streaks, reducedMotion ? null : animatedStyle, { opacity: 0.18 + 0.3 * visible }]}
-      >
-        {STREAKS.slice(0, count).map((streak, index) => (
-          <View
-            key={index}
-            style={[
-              styles.streak,
-              kind === 'snow' ? styles.snowflake : null,
-              {
-                left: `${streak.left}%`,
-                top: `${streak.top}%`,
-                height: kind === 'snow' ? 3 : streak.height,
-              },
-            ]}
-          />
-        ))}
-      </Animated.View>
-    </View>
+    <>
+      <Fill color={snow ? '#DCE7EA' : '#8FB6D9'} opacity={0.1 + 0.16 * visible} />
+      <Group transform={transform} opacity={0.18 + 0.3 * visible}>
+        {STREAKS.slice(0, count).map((streak, index) => {
+          const x = streak.x * width;
+          const y = streak.y * height;
+          return snow ? (
+            <RoundedRect key={index} x={x} y={y} width={3} height={3} r={1.5} color="#F4F8F7" />
+          ) : (
+            <Line key={index} p1={vec(x, y)} p2={vec(x - streak.height * 0.21, y + streak.height)}
+              strokeWidth={0.75} color="#D8E7EE" />
+          );
+        })}
+      </Group>
+    </>
   );
 }
 
 export function FogLayer({ intensity }: { intensity: number }) {
-  const visible = Math.max(0, Math.min(1, intensity));
-  return (
-    <View
-      pointerEvents="none"
-      accessible={false}
-      importantForAccessibility="no-hide-descendants"
-      style={[styles.veil, styles.fog, { opacity: 0.12 + visible * 0.35 }]}
-    />
-  );
+  return <Fill color="#D8DFDC" opacity={0.12 + Math.max(0, Math.min(1, intensity)) * 0.35} />;
 }
-
-const FILL = {
-  position: 'absolute',
-  top: 0,
-  left: 0,
-  right: 0,
-  bottom: 0,
-} as const;
-
-const styles = StyleSheet.create({
-  fog: {
-    backgroundColor: '#D8DFDC',
-  },
-  snowTint: {
-    backgroundColor: '#DCE7EA',
-  },
-  snowflake: {
-    width: 3,
-    borderRadius: 2,
-    backgroundColor: '#F4F8F7',
-    transform: [{ rotate: '0deg' }],
-  },
-  veil: {
-    ...FILL,
-    overflow: 'hidden',
-  },
-  tint: {
-    ...FILL,
-    backgroundColor: '#8FB6D9',
-  },
-  streaks: {
-    ...FILL,
-  },
-  streak: {
-    position: 'absolute',
-    width: StyleSheet.hairlineWidth,
-    backgroundColor: '#D8E7EE',
-    transform: [{ rotate: '12deg' }],
-  },
-});

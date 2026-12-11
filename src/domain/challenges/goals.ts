@@ -1,6 +1,9 @@
 import { TICKS_PER_DAY } from '@/domain/simulation/constants';
+import { getOrganismSpecies } from '@/domain/organisms/species';
+import type { OrganismState } from '@/domain/organisms/types';
+import type { VegetationState } from '@/domain/vegetation/types';
 
-import { isGoalId, type GoalDefinition, type GoalFacts, type GoalId, type GoalMeasurement, type GoalStatus } from './types';
+import { goalElapsedTicks, isGoalId, type GoalDefinition, type GoalFacts, type GoalId, type GoalMeasurement, type GoalStatus, type WorldGoalState } from './types';
 
 const clamp01 = (value: number): number => Math.max(0, Math.min(1, value));
 
@@ -30,9 +33,7 @@ export const GOALS: readonly GoalDefinition[] = [
   {
     id: 'balance',
     name: 'Balance',
-    description: 'Keep hunters and their prey alive together.',
-    // Measured: both supported sizes hold 2 predators and 8 prey for 3 days
-    // when the player waters the world. At day 4 the predators are usually gone.
+    description: 'Add prey and shallow water early, then keep hunters and their prey alive together.',
     durationDays: 3,
     evaluate: (facts) => {
       const ratio = Math.min(facts.predators / 2, facts.prey / 8);
@@ -49,7 +50,6 @@ export const GOALS: readonly GoalDefinition[] = [
     id: 'rich_ground',
     name: 'Rich Ground',
     description: 'Build a varied plant community.',
-    // Measured: the community keeps 3 or more species for 3 days with care.
     durationDays: 3,
     evaluate: (facts) =>
       measure(facts.plantSpecies, 3, `${facts.plantSpecies} plant species (need 3)`),
@@ -68,6 +68,56 @@ const BY_ID = new Map<GoalId, GoalDefinition>(GOALS.map((goal) => [goal.id, goal
 
 export function getGoal(id: unknown): GoalDefinition | null {
   return isGoalId(id) ? (BY_ID.get(id) ?? null) : null;
+}
+
+export function collectGoalFacts(
+  goal: WorldGoalState,
+  tick: number,
+  vegetation: VegetationState,
+  organisms: OrganismState,
+): GoalFacts {
+  let predators = 0;
+  let prey = 0;
+  for (const entity of organisms.entities) {
+    if (!entity.dead) {
+      if (getOrganismSpecies(entity.speciesId).role === 'predator') {
+        predators += 1;
+      } else {
+        prey += 1;
+      }
+    }
+  }
+  return {
+    elapsedTicks: goalElapsedTicks(goal, tick),
+    livingPlants: vegetation.stats.living,
+    plantSpecies: vegetation.stats.speciesCount,
+    healthyPlants: vegetation.entities.filter((plant) => !plant.dead && plant.health >= 0.7).length,
+    livingAnimals: predators + prey,
+    predators,
+    prey,
+  };
+}
+
+export function completeGoalAtTick(
+  state: WorldGoalState,
+  tick: number,
+  vegetation: VegetationState,
+  organisms: OrganismState,
+): WorldGoalState {
+  const definition = getGoal(state.goalId);
+  if (!definition || state.status !== 'active' ||
+      goalElapsedTicks(state, tick) < definition.durationDays * TICKS_PER_DAY) {
+    return state;
+  }
+  const facts = collectGoalFacts(state, tick, vegetation, organisms);
+  const outcome = evaluateGoal(definition.id, facts);
+  return {
+    ...state,
+    status: outcome.status,
+    stars: starsFor(outcome.measurement),
+    completedTick: tick,
+    resultDetail: outcome.measurement.detail,
+  };
 }
 
 export interface GoalOutcome {

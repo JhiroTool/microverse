@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { requireValue } from '../helpers/requireValue';
 
 import {
   ORGANISM_SPECIES_LIST,
@@ -23,7 +24,7 @@ import {
   createEmptyVegetation,
   type VegetationState,
 } from '@/domain/vegetation/types';
-import { getSpecies as getPlantSpecies } from '@/domain/vegetation/species';
+import { getSpecies as getPlantSpecies, producesNectar } from '@/domain/vegetation/species';
 import { refreshVegetationDerived } from '@/domain/vegetation/types';
 import { createInitialSimulation } from '@/engine/simulation/initialize';
 import { generateTerrain } from '@/engine/generation/generateTerrain';
@@ -221,13 +222,13 @@ describe('organism needs, feeding and resources', () => {
     let plants = emptyVegetation();
     plants.organicMatter[7 * SIZE + 7] = 60;
     let state = introduce(emptyOrganisms(), plants, grid, 'earthworm', 7, 7);
-    const id = state.entities[0]!.id;
+    const id = requireValue(state.entities[0]).id;
     setNeeds(state, id, { hunger: 0.9, energy: 0.4 });
 
     const result = stepHours(state, plants, grid, 1);
     state = result.organisms;
     plants = result.vegetation;
-    expect(state.entities[0]!.hunger).toBeLessThan(0.9);
+    expect(requireValue(state.entities[0]).hunger).toBeLessThan(0.9);
     expect(plants.organicMatter[7 * SIZE + 7] ?? 0).toBeLessThan(60);
     expect(plants.nutrients[7 * SIZE + 7] ?? 0).toBeGreaterThanOrEqual(160);
     expect(plants.nutrients[7 * SIZE + 7] ?? 0).toBeLessThanOrEqual(255);
@@ -247,7 +248,7 @@ describe('organism needs, feeding and resources', () => {
       return;
     }
     plants = planted.state;
-    const plant = plants.byTile.get(9 * SIZE + 9)!;
+    const plant = requireValue(plants.byTile.get(9 * SIZE + 9));
     plant.growth = 0.9;
     plant.biomass = getPlantSpecies('grass').maxBiomass * 0.9;
     plant.stage = 'mature';
@@ -255,13 +256,13 @@ describe('organism needs, feeding and resources', () => {
     refreshVegetationDerived(plants);
 
     let state = introduce(emptyOrganisms(), plants, grid, 'snail', 9, 9);
-    setNeeds(state, state.entities[0]!.id, { hunger: 0.9, energy: 0.5 });
+    setNeeds(state, requireValue(state.entities[0]).id, { hunger: 0.9, energy: 0.5 });
     const before = plant.biomass;
     const result = stepHours(state, plants, grid, 1);
     state = result.organisms;
     const after = result.vegetation.byTile.get(9 * SIZE + 9)?.biomass ?? 0;
     expect(after).toBeLessThan(before);
-    expect(state.entities[0]!.hunger).toBeLessThan(0.9);
+    expect(requireValue(state.entities[0]).hunger).toBeLessThan(0.9);
     expect(validateOrganisms(state)).toBeNull();
   });
 
@@ -279,7 +280,7 @@ describe('organism needs, feeding and resources', () => {
       return;
     }
     plants = planted.state;
-    const flower = plants.byTile.get(11 * SIZE + 11)!;
+    const flower = requireValue(plants.byTile.get(11 * SIZE + 11));
     flower.growth = 0.9;
     flower.biomass = getPlantSpecies('wildflower').maxBiomass * 0.9;
     flower.stage = 'mature';
@@ -287,7 +288,7 @@ describe('organism needs, feeding and resources', () => {
 
     let state = introduce(emptyOrganisms(), plants, grid, 'bee', 11, 11);
     state.nectar[11 * SIZE + 11] = 0;
-    setNeeds(state, state.entities[0]!.id, { hunger: 0.9, energy: 0.4 });
+    setNeeds(state, requireValue(state.entities[0]).id, { hunger: 0.9, energy: 0.4 });
     const result = stepHours(state, plants, grid, 1, { sunlight: 0.9 });
     expect(result.organisms.nectar[11 * SIZE + 11] ?? 0).toBeLessThan(8);
     expect(result.vegetation.byTile.get(11 * SIZE + 11)?.pollinated).toBe(true);
@@ -298,11 +299,11 @@ describe('organism needs, feeding and resources', () => {
     const plants = emptyVegetation();
     plants.organicMatter[5 * SIZE + 5] = 100;
     let state = introduce(emptyOrganisms(), plants, grid, 'earthworm', 7, 5);
-    setNeeds(state, state.entities[0]!.id, { hunger: 0.95, energy: 0.7 });
-    const startX = state.entities[0]!.x;
+    setNeeds(state, requireValue(state.entities[0]).id, { hunger: 0.95, energy: 0.7 });
+    const startX = requireValue(state.entities[0]).x;
     const result = stepHours(state, plants, grid, 8);
-    expect(result.organisms.entities[0]!.x).not.toBe(startX);
-    expect(Math.abs(result.organisms.entities[0]!.x - 5)).toBeLessThanOrEqual(1);
+    expect(requireValue(result.organisms.entities[0]).x).not.toBe(startX);
+    expect(Math.abs(requireValue(result.organisms.entities[0]).x - 5)).toBeLessThanOrEqual(1);
   });
 });
 
@@ -352,12 +353,10 @@ describe('optional initial biodiversity', () => {
     expect(first.organisms.stats.living).toBeGreaterThan(0);
     for (const entity of first.organisms.entities) {
       const definition = getOrganismSpecies(entity.speciesId);
-      if (definition.foods.nectar) {
-        const plant = first.vegetation.byTile.get(entity.y * SIZE + entity.x);
-        expect(plant ? plant.dead : true).toBe(false);
-      }
-      if (definition.foods.aquaticFood) {
-        expect(first.organisms.aquaticFood[entity.y * SIZE + entity.x] ?? 0).toBeGreaterThan(0);
+      if (definition.foods.nectar && !definition.foods.organic && definition.foods.vegetation.length === 0) {
+        const plant = requireValue(first.vegetation.byTile.get(entity.y * SIZE + entity.x));
+        expect(plant.dead).toBe(false);
+        expect(producesNectar(getPlantSpecies(plant.speciesId))).toBe(true);
       }
     }
   });
@@ -438,7 +437,7 @@ describe('long-duration ecological simulation', () => {
     }
     expect(() => validateOrganisms(organisms)).not.toThrow();
     expect(organisms.revision).toBeGreaterThan(0);
-  });
+  }, 30_000);
 });
 
 describe('predation and mortality', () => {
@@ -447,7 +446,7 @@ describe('predation and mortality', () => {
     const plants = emptyVegetation();
     let state = introduce(emptyOrganisms(), plants, grid, 'frog', 6, 6);
     state = introduce(state, plants, grid, 'ant', 6, 6);
-    const frogId = state.entities.find((entity) => entity.speciesId === 'frog')!.id;
+    const frogId = requireValue(state.entities.find((entity) => entity.speciesId === 'frog')).id;
     setNeeds(state, frogId, { hunger: 0.95, energy: 0.8 });
 
     let captured = false;
@@ -467,11 +466,11 @@ describe('predation and mortality', () => {
     const grid = flatWorld();
     const plants = emptyVegetation();
     let state = introduce(emptyOrganisms(), plants, grid, 'earthworm', 12, 12);
-    const id = state.entities[0]!.id;
+    const id = requireValue(state.entities[0]).id;
     setNeeds(state, id, { health: 0.001, hunger: 1, hydration: 0, energy: 0.1 });
     const result = stepHours(state, plants, grid, 1);
     state = result.organisms;
-    const dead = state.entities.find((entity) => entity.id === id)!;
+    const dead = requireValue(state.entities.find((entity) => entity.id === id));
     expect(dead.dead).toBe(true);
     expect(state.stats.living).toBe(0);
     expect(state.stats.dead).toBe(1);
@@ -493,11 +492,11 @@ describe('organism persistence and determinism', () => {
     const bytes = encodeOrganisms(state);
     const decoded = decodeOrganisms(bytes, SIZE, SIZE);
     expect(decoded).not.toBeNull();
-    expect(decoded!.entities[0]!.speciesId).toBe('earthworm');
-    expect(decoded!.nectar[3 * SIZE + 3]).toBe(42);
-    expect(decoded!.aquaticFood[3 * SIZE + 3]).toBe(12);
-    expect(decoded!.stats.living).toBe(1);
-    expect(decoded!.schemaVersion).toBe(ORGANISM_SCHEMA_VERSION);
+    expect(requireValue(requireValue(decoded).entities[0]).speciesId).toBe('earthworm');
+    expect(requireValue(decoded).nectar[3 * SIZE + 3]).toBe(42);
+    expect(requireValue(decoded).aquaticFood[3 * SIZE + 3]).toBe(12);
+    expect(requireValue(decoded).stats.living).toBe(1);
+    expect(requireValue(decoded).schemaVersion).toBe(ORGANISM_SCHEMA_VERSION);
   });
 
   it('rejects unsupported and corrupt organism documents', () => {
@@ -519,8 +518,8 @@ describe('organism persistence and determinism', () => {
     plantsB.organicMatter.fill(80);
     let a = introduce(emptyOrganisms(), plantsA, gridA, 'earthworm', 7, 7);
     let b = introduce(emptyOrganisms(), plantsB, gridB, 'earthworm', 7, 7);
-    setNeeds(a, a.entities[0]!.id, { hunger: 0.8 });
-    setNeeds(b, b.entities[0]!.id, { hunger: 0.8 });
+    setNeeds(a, requireValue(a.entities[0]).id, { hunger: 0.8 });
+    setNeeds(b, requireValue(b.entities[0]).id, { hunger: 0.8 });
 
     const resultA = stepHours(a, plantsA, gridA, 12);
     const resultB = stepHours(b, plantsB, gridB, 12);

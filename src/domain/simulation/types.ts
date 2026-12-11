@@ -11,10 +11,10 @@ import { cloneEnvironment } from '@/domain/environment/types';
  */
 
 export const SIMULATION_SCHEMA_VERSION = 1;
-export const SIMULATION_RULES_VERSION = 1;
+export const SIMULATION_RULES_VERSION = 2;
 
 /** One tick = 10 simulated minutes (see `domain/simulation/constants`). */
-export type SimulationSpeed = 1 | 2 | 5 | 10;
+export type SimulationSpeed = 1 | 2 | 5 | 10 | 25;
 export type SimulationStatus = 'running' | 'paused';
 export type { WeatherCondition } from '@/domain/environment/types';
 export type DaylightPhase = 'dawn' | 'daytime' | 'dusk' | 'nighttime';

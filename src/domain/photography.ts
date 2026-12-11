@@ -36,3 +36,26 @@ export function photoBytesFromBase64(base64Length: number): number {
 export function isPhotoSizeAllowed(bytes: number): boolean {
   return bytes > 0 && bytes <= MAX_PHOTO_BYTES;
 }
+
+export const PHOTO_FRAMES = [
+  { id: 'full', label: 'Full view', aspectRatio: null },
+  { id: 'square', label: 'Square', aspectRatio: 1 },
+  { id: 'landscape', label: 'Landscape', aspectRatio: 16 / 9 },
+] as const;
+
+export type PhotoFrameId = (typeof PHOTO_FRAMES)[number]['id'];
+
+export function photoCrop(width: number, height: number, frame: PhotoFrameId) {
+  const aspect = PHOTO_FRAMES.find(({ id }) => id === frame)?.aspectRatio;
+  if (!aspect || width <= 0 || height <= 0) {
+    return { x: 0, y: 0, width, height };
+  }
+  const croppedWidth = Math.min(width, height * aspect);
+  const croppedHeight = Math.min(height, width / aspect);
+  return {
+    x: (width - croppedWidth) / 2,
+    y: (height - croppedHeight) / 2,
+    width: croppedWidth,
+    height: croppedHeight,
+  };
+}

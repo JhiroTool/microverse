@@ -3,6 +3,11 @@ import { AppState } from 'react-native';
 
 import { getWorld } from '@/database/repositories/worldsRepository';
 import { isBiomeId } from '@/domain/biomes';
+import { getOrganismSpecies } from '@/domain/organisms/species';
+import { getSpecies } from '@/domain/vegetation/species';
+import { recordWeatherEvents, type StudioEvent } from './StudioEvents';
+import { completeGoalAtTick } from '@/domain/challenges/goals';
+import type { WorldGoalState } from '@/domain/challenges/types';
 import { setManualPause } from '@/database/repositories/progressionRepository';
 import { loadWorldTerrain, TerrainLoadError } from '@/database/repositories/terrainRepository';
 import {
@@ -106,6 +111,9 @@ export interface StudioWorldState {
   error: string | null;
   generationStage: string | null;
   saveStatus: SaveStatus;
+  saveError: string | null;
+  completedGoal: WorldGoalState | null;
+  events: readonly StudioEvent[];
   renderVersion: number;
   progression: WorldProgressionState | null;
   offlinePlan: PendingProgression | null;
@@ -186,6 +194,9 @@ export function useStudioWorld(
   const [error, setError] = useState<string | null>(null);
   const [generationStage, setGenerationStage] = useState<string | null>(null);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('saved');
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [completedGoal, setCompletedGoal] = useState<WorldGoalState | null>(null);
+  const [events, setEvents] = useState<readonly StudioEvent[]>([]);
   const [renderVersion, setRenderVersion] = useState(0);
   const [progression, setProgression] = useState<WorldProgressionState | null>(null);
   const [offlinePlan, setOfflinePlan] = useState<PendingProgression | null>(null);
@@ -207,6 +218,7 @@ export function useStudioWorld(
   const autosaveRef = useRef<WorldAutosave | null>(null);
   const progressionRef = useRef<WorldProgressionState | null>(null);
   const worldRef = useRef<World | null>(null);
+  const pendingGoalRef = useRef<WorldGoalState | null>(null);
   const terrainRevisionRef = useRef(0);
   const previewRevisionRef = useRef(0);
   const cancelCatchUpRef = useRef(false);
@@ -341,6 +353,8 @@ export function useStudioWorld(
       let waterChanged = false;
       let vegetationChanged = false;
       let organismsChanged = false;
+      let goalCompleted = false;
+      const newEvents: StudioEvent[] = [];
 
       try {
         for (let index = 0; index < steps; index += 1) {
@@ -350,6 +364,7 @@ export function useStudioWorld(
             buffers,
             rules: rulesRef.current,
           });
+          recordWeatherEvents(newEvents, next, outcome.simulation);
           next = outcome.simulation;
           waterChanged = waterChanged || outcome.waterChanged;
 
@@ -360,6 +375,20 @@ export function useStudioWorld(
             const currentOrganisms = organismRef.current;
             if (currentVegetation) {
               const biological = stepVegetation(currentVegetation, currentGrid, next);
+              if (biological.births > 0) {
+                newEvents.push({ tick: next.tick, message: biological.births === 1
+                  ? 'A new plant appeared.' : `${biological.births} new plants appeared.` });
+              }
+              if (biological.deaths > 0) {
+                newEvents.push({ tick: next.tick, message: biological.deaths === 1
+                  ? 'A plant died.' : `${biological.deaths} plants died.` });
+                const survivingSpecies = new Set([...biological.state.byTile.values()].map((plant) => plant.speciesId));
+                for (const speciesId of new Set([...currentVegetation.byTile.values()].map((plant) => plant.speciesId))) {
+                  if (!survivingSpecies.has(speciesId)) {
+                    newEvents.push({ tick: next.tick, message: `${getSpecies(speciesId).name} disappeared from this world.` });
+                  }
+                }
+              }
               vegetationRef.current = biological.state;
               vegetationChanged = vegetationChanged || biological.changed;
               if (biological.structureChanged) {
@@ -378,7 +407,28 @@ export function useStudioWorld(
                 organismRef.current = ecological.organisms;
                 vegetationRef.current = ecological.vegetation;
                 organismsChanged = organismsChanged || ecological.changed;
+                for (const event of ecological.organisms.events) {
+                  if (event.tick !== next.tick) continue;
+                  const species = getOrganismSpecies(event.speciesId).name;
+                  if (event.type === 'organism_born') {
+                    newEvents.push({ tick: next.tick, message: `${species} was born.` });
+                  } else if (event.type === 'organism_died') {
+                    const cause = event.cause?.replaceAll('_', ' ');
+                    newEvents.push({ tick: next.tick, message: `${species} died${cause ? ` (${cause})` : ''}.` });
+                  } else if (event.type === 'species_extinct') {
+                    newEvents.push({ tick: next.tick, message: `${species} disappeared from this world.` });
+                  }
+                }
               }
+            }
+          }
+
+          const activeGoal = worldRef.current?.goal;
+          if (activeGoal && !pendingGoalRef.current && vegetationRef.current && organismRef.current) {
+            const goal = completeGoalAtTick(activeGoal, next.tick, vegetationRef.current, organismRef.current);
+            if (goal !== activeGoal) {
+              pendingGoalRef.current = goal;
+              goalCompleted = true;
             }
           }
 
@@ -406,6 +456,10 @@ export function useStudioWorld(
       }
 
       simulationRef.current = next;
+      if (newEvents.length > 0) {
+        const latestEvents = newEvents.reverse();
+        setEvents((previous) => [...latestEvents, ...previous].slice(0, 20));
+      }
       publishLive();
 
       if (waterChanged || vegetationChanged || organismsChanged) {
@@ -413,7 +467,7 @@ export function useStudioWorld(
       }
 
       ticksSinceSaveRef.current += steps;
-      if (ticksSinceSaveRef.current >= AUTOSAVE_TICKS) {
+      if (goalCompleted || ticksSinceSaveRef.current >= AUTOSAVE_TICKS) {
         ticksSinceSaveRef.current = 0;
         autosaveRef.current?.requestSimulationSave();
       }
@@ -599,7 +653,7 @@ export function useStudioWorld(
             rules: activeRules,
             safetySnapshots: settings.offlineSafetySnapshots,
             shouldCancel: () => cancelCatchUpRef.current,
-            cancelBehavior: cancelBehaviorRef.current,
+            getCancelBehavior: () => cancelBehaviorRef.current,
             onProgress: (progress) => {
               if (active) {
                 setOfflineProgress(progress);
@@ -614,6 +668,9 @@ export function useStudioWorld(
             liveSimulation = result.simulation;
             liveVegetation = result.vegetation;
             liveOrganisms = result.organisms;
+            if (liveWorld.goal.status === 'active' && result.world.goal.status !== 'active') {
+              setCompletedGoal(result.world.goal);
+            }
             liveWorld = result.world;
             progressionRef.current = result.world.progression;
             useWorldsStore.getState().applyWorld(result.world);
@@ -625,7 +682,7 @@ export function useStudioWorld(
           }
           if (result.summary && result.completedTicks > 0 && settings.offlineShowSummaries) {
             setOfflineSummary(result.summary);
-          } else if (result.summary && result.completedTicks > 0) {
+          } else {
             setOfflinePlan(null);
           }
         }
@@ -702,6 +759,8 @@ export function useStudioWorld(
           scheduler.start();
         }
 
+        const goalOnLoad = completeGoalAtTick(liveWorld.goal, liveSimulation.tick, liveVegetation, liveOrganisms);
+        pendingGoalRef.current = goalOnLoad !== liveWorld.goal ? goalOnLoad : null;
         setGrid(liveGrid);
         setSimulation(liveSimulation);
         setVegetation(liveVegetation);
@@ -774,9 +833,26 @@ export function useStudioWorld(
         return current;
       },
       getProgression: () => progressionRef.current ?? world.progression,
+      getGoal: () => pendingGoalRef.current ?? worldRef.current?.goal ?? world.goal,
       callbacks: {
         onStatus: setSaveStatus,
-        onSaved: (savedAt, committedTick) => {
+        onError: (cause) => setSaveError(cause instanceof Error ? cause.message : 'The world could not be saved.'),
+        onSaved: (savedAt, committedTick, goal) => {
+          setSaveError(null);
+          if (goal && goal === pendingGoalRef.current) {
+            pendingGoalRef.current = null;
+            if (worldRef.current?.id === world.id) {
+              worldRef.current = { ...worldRef.current, goal };
+              setCompletedGoal(goal);
+              void getWorld(world.id).then((updated) => {
+                if (updated) {
+                  useWorldsStore.getState().applyWorld(updated);
+                }
+              }).catch((cause: unknown) => {
+                console.warn('[microverse] Goal was saved but the library could not be refreshed.', cause);
+              });
+            }
+          }
           const current = simulationRef.current;
           if (current) {
             simulationRef.current = { ...current, savedAt };
@@ -804,7 +880,8 @@ export function useStudioWorld(
     if (
       migratedRef.current ||
       vegetationMigratedRef.current ||
-      organismMigratedRef.current
+      organismMigratedRef.current ||
+      pendingGoalRef.current
     ) {
       migratedRef.current = false;
       vegetationMigratedRef.current = false;
@@ -870,7 +947,7 @@ export function useStudioWorld(
           ),
           safetySnapshots: settings.offlineSafetySnapshots,
           shouldCancel: () => cancelCatchUpRef.current,
-          cancelBehavior: cancelBehaviorRef.current,
+          getCancelBehavior: () => cancelBehaviorRef.current,
           onProgress: (progress) => {
             if (mountedRef.current) {
               setOfflineProgress(progress);
@@ -882,6 +959,10 @@ export function useStudioWorld(
               return;
             }
             if (result.saved) {
+              if (currentWorld.goal.status === 'active' && result.world.goal.status !== 'active') {
+                pendingGoalRef.current = null;
+                setCompletedGoal(result.world.goal);
+              }
               gridRef.current = result.grid;
               simulationRef.current = result.simulation;
               vegetationRef.current = result.vegetation;
@@ -1276,6 +1357,11 @@ export function useStudioWorld(
       try {
         const next = applySimulationCommand(current, command, rulesRef.current);
         simulationRef.current = next;
+        const weatherEvents: StudioEvent[] = [];
+        recordWeatherEvents(weatherEvents, current, next);
+        if (weatherEvents.length > 0) {
+          setEvents((previous) => [...weatherEvents, ...previous].slice(0, 20));
+        }
         if (command.type === 'Pause' || command.type === 'Resume') {
           const manuallyPaused = command.type === 'Pause';
           const currentProgression = progressionRef.current;
@@ -1387,6 +1473,10 @@ export function useStudioWorld(
     setSelected(null);
     setInspection(null);
     setSaveStatus('saved');
+    setSaveError(null);
+    setCompletedGoal(null);
+    setEvents([]);
+    pendingGoalRef.current = null;
     setWorld(null);
     setGrid(null);
     setSimulation(null);
@@ -1429,6 +1519,9 @@ export function useStudioWorld(
     error,
     generationStage,
     saveStatus,
+    saveError,
+    completedGoal,
+    events,
     renderVersion,
     progression,
     offlinePlan,

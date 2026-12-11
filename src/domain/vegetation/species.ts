@@ -71,6 +71,10 @@ export interface SpeciesDefinition {
   };
 }
 
+export function producesNectar(species: SpeciesDefinition): boolean {
+  return species.category === 'flower' || species.category === 'shrub' || species.id === 'water_lily';
+}
+
 const GRASS_SUBSTRATES = [TerrainType.Grass, TerrainType.Soil, TerrainType.Mud];
 const MOIST_SUBSTRATES = [TerrainType.Grass, TerrainType.Soil, TerrainType.Mud];
 const TREE_SUBSTRATES = [TerrainType.Grass, TerrainType.Soil, TerrainType.Mud];

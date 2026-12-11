@@ -213,6 +213,6 @@ export function getSimulationRules(biomeId: BiomeId): SimulationRules {
   return deriveBiomeRules(biomeId);
 }
 
-export function isSupportedRulesVersion(version: number): boolean {
-  return version === SIMULATION_RULES_VERSION;
+export function isSupportedRulesVersion(version: unknown): boolean {
+  return version === 1 || version === SIMULATION_RULES_VERSION;
 }

@@ -65,14 +65,14 @@ describe('phase 07 workload measurements', () => {
     const catchUpMs = performance.now() - catchUpStart;
     const heapAfter = process.memoryUsage().heapUsed;
     if (result.status !== 'complete') {
-      console.log('catch-up failure:', result.error);
+      console.info('catch-up failure:', result.error);
     }
     expect(result.status).toBe('complete');
 
     try {
       decodeVegetation(encodeVegetation(result.vegetation), 64, 64);
     } catch (error) {
-      console.log('vegetation codec failure:', error instanceof Error ? error.message : error);
+      console.info('vegetation codec failure:', error instanceof Error ? error.message : error);
     }
 
     const archiveStart = performance.now();
@@ -109,12 +109,12 @@ describe('phase 07 workload measurements', () => {
     try {
       decoded = decodeWorldArchive(archiveJson);
     } catch (error) {
-      console.log('archive decode failure:', error instanceof Error ? error.message : error);
+      console.info('archive decode failure:', error instanceof Error ? error.message : error);
       throw error;
     }
     const importMs = performance.now() - importStart;
 
-    console.log(
+    console.info(
       JSON.stringify({
         totalSetupMs: Math.round(performance.now() - started),
         catchUpTicks: result.completedTicks,
